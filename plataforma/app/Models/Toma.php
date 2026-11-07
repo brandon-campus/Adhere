@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\EstadoToma;
+use App\Enums\OrigenToma;
+use Database\Factories\TomaFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+
+#[Fillable(['tratamiento_id', 'pauta_id', 'programada_para', 'estado', 'registrada_en', 'registrada_por_type', 'registrada_por_id', 'origen'])]
+class Toma extends Model
+{
+    /** @use HasFactory<TomaFactory> */
+    use HasFactory;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'programada_para' => 'datetime',
+            'registrada_en' => 'datetime',
+            'estado' => EstadoToma::class,
+            'origen' => OrigenToma::class,
+        ];
+    }
+
+    /**
+     * tratamiento
+     *
+     * @return BelongsTo<Tratamiento, $this>
+     */
+    public function tratamiento(): BelongsTo
+    {
+        return $this->belongsTo(Tratamiento::class);
+    }
+
+    /**
+     * pauta
+     *
+     * @return BelongsTo<Pauta, $this>
+     */
+    public function pauta(): BelongsTo
+    {
+        return $this->belongsTo(Pauta::class);
+    }
+
+    /**
+     * Quién registró la toma: paciente o, en Fase 2, cuidador.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function registradaPor(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /**
+     * Motivos reportados al marcar "No la tomé".
+     *
+     * @return HasMany<TomaBarrera, $this>
+     */
+    public function reportesBarrera(): HasMany
+    {
+        return $this->hasMany(TomaBarrera::class);
+    }
+}

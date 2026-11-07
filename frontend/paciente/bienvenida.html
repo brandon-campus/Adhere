@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>Bienvenida · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data>
+  <main class="app-shell px-6 pt-14 pb-8">
+    <div class="flex flex-col items-center text-center">
+      <img src="/icono.svg" alt="" class="size-20 rounded-2xl">
+      <h1 class="mt-4 text-3xl font-bold">Adhere</h1>
+      <p class="mt-2 max-w-72 text-muted">Entiende tu tratamiento y resuelve tus dudas para mejorar tu salud</p>
+    </div>
+
+    <ul class="mt-10 space-y-3">
+      <li class="card flex items-center gap-4 p-4">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-salud-50 text-salud-600" x-icon="pill"></span>
+        <span class="font-semibold text-navy">Registramos las tomas de tu medicación</span>
+      </li>
+      <li class="card flex items-center gap-4 p-4">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-salud-50 text-salud-600" x-icon="circle-help"></span>
+        <span class="font-semibold text-navy">Te ayudamos a resolver tus dudas</span>
+      </li>
+      <li class="card flex items-center gap-4 p-4">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-salud-50 text-salud-600" x-icon="book-open"></span>
+        <span class="font-semibold text-navy">Te explicamos tu enfermedad y tu tratamiento</span>
+      </li>
+    </ul>
+
+    <div class="mt-auto pt-10 text-center">
+      <a href="/paciente/aviso-legal.html" class="btn-primario w-full">Siguiente</a>
+      <p class="mt-3 text-muted">
+        ¿Ya tienes cuenta? <a href="/paciente/iniciar-sesion.html" class="btn-texto">Iniciar sesión</a>
+      </p>
+    </div>
+  </main>
+  <script type="module">
+    import { iniciar } from '/src/app.js'
+    iniciar()
+  </script>
+</body>
+</html>

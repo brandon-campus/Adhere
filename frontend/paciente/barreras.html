@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>¿Por qué no la has tomado? · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="barreras">
+  <main class="app-shell px-5 pt-6">
+    <!-- Paso 1: elegir motivos -->
+    <template x-if="paso === 'elegir'">
+      <div class="flex flex-1 flex-col">
+        <a :href="volverA" class="btn-texto -ml-2 self-start"><span x-icon="arrow-left"></span>Atrás</a>
+        <h1 class="mt-2 text-2xl font-bold">¿Por qué no la has tomado?</h1>
+        <p class="mt-1 text-muted" x-show="toma"><strong class="text-navy" x-text="nombre"></strong> · <span class="tnum" x-text="toma?.hora"></span></p>
+        <p class="mt-1 text-muted">Puedes elegir más de una opción.</p>
+
+        <ul class="mt-5 space-y-2">
+          <template x-for="b in opciones" :key="b.id">
+            <li>
+              <button type="button" class="opcion min-h-16 text-lg" :aria-pressed="elegidas.includes(b.id)" @click="alternar(b.id)">
+                <span x-text="b.texto"></span>
+                <span class="flex size-7 shrink-0 items-center justify-center rounded-md border-2"
+                      :class="elegidas.includes(b.id) ? 'border-navy bg-navy text-white' : 'border-[#B8C2D0]'">
+                  <span x-show="elegidas.includes(b.id)" x-icon="check" data-clase="size-4 stroke-3"></span>
+                </span>
+              </button>
+            </li>
+          </template>
+        </ul>
+
+        <!-- Otro motivo (solo vista completa) -->
+        <div class="solo-completa mt-4">
+          <label for="otro" class="campo-label">Otro motivo <span class="font-normal text-muted">(opcional)</span></label>
+          <textarea id="otro" class="campo min-h-24 py-3" x-model="otro" maxlength="300" placeholder="Escríbelo con tus palabras"></textarea>
+        </div>
+
+        <div class="sticky bottom-0 -mx-5 mt-auto border-t border-borde bg-fondo/95 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-8 md:pb-0 md:backdrop-blur-none">
+          <button type="button" class="btn-primario w-full" :disabled="!puedeGuardar" @click="guardar">Guardar<span x-show="elegidas.length" x-text="'(' + elegidas.length + ')'"></span></button>
+        </div>
+      </div>
+    </template>
+
+    <!-- Paso 2: recomendación -->
+    <template x-if="paso === 'resultado'">
+      <div class="flex flex-1 flex-col">
+        <div class="flex items-center gap-3">
+          <span class="flex size-11 items-center justify-center rounded-full bg-navy-50 text-navy" x-icon="clipboard-check"></span>
+          <h1 class="text-2xl font-bold">Anotado</h1>
+        </div>
+        <p class="mt-2">Tu profesional sanitario podrá ver por qué no tomaste <strong x-text="nombre"></strong>.</p>
+
+        <section class="mt-6 space-y-3" x-show="recomendaciones.length" aria-labelledby="titulo-reco">
+          <h2 id="titulo-reco" class="text-lg font-bold">Qué puedes hacer</h2>
+          <template x-for="b in recomendaciones" :key="b.id">
+            <article class="card p-4">
+              <h3 class="font-sans font-bold text-navy" x-text="b.texto"></h3>
+              <p class="mt-1" x-text="b.recomendacion"></p>
+            </article>
+          </template>
+        </section>
+
+        <details class="card mt-4 group" x-show="farmaco">
+          <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold text-navy">
+            <span x-icon="clock-alert" class="text-[#A15C00]"></span>
+            <span class="flex-1">Qué hacer si olvidé una dosis</span>
+            <span class="transition group-open:rotate-180" x-icon="chevron-down"></span>
+          </summary>
+          <p class="border-t border-borde px-4 py-3" x-text="farmaco?.dosis_olvidada"></p>
+        </details>
+
+        <div class="mt-auto pt-8 pb-8 md:pb-0">
+          <a href="/paciente/inicio.html" class="btn-primario w-full">Volver al inicio</a>
+        </div>
+      </div>
+    </template>
+
+    <template x-if="paso === 'error'">
+      <div class="py-10 text-center">
+        <p>No encontramos esta toma.</p>
+        <a href="/paciente/inicio.html" class="btn-primario mt-6">Volver al inicio</a>
+      </div>
+    </template>
+  </main>
+  <script type="module">
+    import { iniciar, almacen, datos, buscarToma, registrarToma, nombreTratamiento, farmaco, requierePaciente } from '/src/app.js'
+    requierePaciente()
+    iniciar({
+      barreras: () => {
+        const params = new URLSearchParams(location.search)
+        const toma = buscarToma(params.get('toma') || '')
+        const simple = almacen.prefs().vista === 'simple'
+        return {
+          toma,
+          paso: toma ? 'elegir' : 'error',
+          volverA: params.get('desde') === 'tratamiento' ? '/paciente/tratamiento.html' : '/paciente/inicio.html',
+          nombre: toma ? nombreTratamiento(toma.tratamiento) : '',
+          farmaco: toma ? farmaco(toma.tratamiento.farmacoId) : null,
+          // Vista sencilla: máximo 6 opciones; completa: catálogo entero (PRD §5.2.1).
+          opciones: simple ? datos.barreras.filter((b) => b.simple).slice(0, 6) : datos.barreras,
+          elegidas: [],
+          otro: '',
+          get puedeGuardar() { return this.elegidas.length > 0 || this.otro.trim().length > 0 },
+          get recomendaciones() { return datos.barreras.filter((b) => this.elegidas.includes(b.id) && b.recomendacion) },
+          alternar(id) { this.elegidas = this.elegidas.includes(id) ? this.elegidas.filter((x) => x !== id) : [...this.elegidas, id] },
+          guardar() {
+            // SERVIDOR: toma → estado `no_tomada` + filas en `toma_barrera` (texto libre cifrado).
+            registrarToma(this.toma, 'no_tomada', { barreras: this.elegidas, otro: this.otro.trim() || null })
+            this.paso = 'resultado'
+            scrollTo(0, 0)
+          },
+        }
+      },
+    })
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "Adhere",
+  "short_name": "Adhere",
+  "start_url": "/paciente/inicio.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F8FB",
+  "theme_color": "#14284B",
+  "lang": "es",
+  "icons": [{ "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

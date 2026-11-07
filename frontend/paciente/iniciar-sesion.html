@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>Iniciar sesión · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="iniciarSesion">
+  <main class="app-shell px-6 pt-8 pb-8">
+    <a href="/paciente/bienvenida.html" class="btn-texto -ml-2 self-start"><span x-icon="arrow-left"></span>Atrás</a>
+    <h1 class="mt-2 text-2xl font-bold">Iniciar sesión</h1>
+    <p class="mt-1 text-muted">Para usar Adhere en otro móvil.</p>
+
+    <form class="mt-6 space-y-6" @submit.prevent="entrar" novalidate>
+      <div>
+        <label for="codigo" class="campo-label">Código del paciente</label>
+        <input id="codigo" class="campo codigo-paciente" x-model="codigo" @input="codigo = codigo.toUpperCase(); error = ''" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="PAC-TGN-001">
+      </div>
+      <div>
+        <label for="pin" class="campo-label">PIN</label>
+        <input id="pin" class="campo tnum text-center text-xl tracking-[0.5em]" x-model="pin" @input="pin = pin.replace(/\D/g,'').slice(0,4); error = ''" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4">
+      </div>
+      <p class="campo-error" x-show="error" x-text="error" role="alert"></p>
+      <button type="submit" class="btn-primario w-full" :disabled="!codigo || pin.length !== 4">Entrar</button>
+    </form>
+
+    <div class="mt-8 rounded-card border border-borde bg-white p-4 text-muted">
+      <p>¿No recuerdas el PIN? Pide a tu profesional sanitario que genere un código nuevo.</p>
+      <p class="mt-2">Tu nombre no se recupera, porque solo se guardaba en el móvil anterior. Podrás escribirlo de nuevo en Mi perfil.</p>
+    </div>
+  </main>
+  <script type="module">
+    import { iniciar } from '/src/app.js'
+    iniciar({
+      iniciarSesion: () => ({
+        codigo: '', pin: '', error: '',
+        entrar() {
+          // SERVIDOR: POST /api/paciente/recuperar (código + PIN, rate limiting, invalida la sesión anterior).
+          this.error = 'El código o el PIN no son correctos. En este prototipo la recuperación no está conectada a un servidor.'
+        },
+      }),
+    })
+  </script>
+</body>
+</html>

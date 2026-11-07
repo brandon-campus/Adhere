@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>Asistente · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="asistente">
+  <div class="app-tab flex h-dvh flex-col pb-16 lg:pb-0"><div class="contenido flex min-h-0 flex-1 flex-col lg:max-w-3xl">
+    <header class="app-header">Asistente</header>
+    <p class="mx-5 flex items-center gap-2 lg:mx-0 rounded-lg bg-navy-50 px-3 py-2 text-sm text-navy" role="note">
+      <span x-icon="info" data-clase="size-4 shrink-0"></span>Este asistente no sustituye la consulta médica.
+    </p>
+
+    <main class="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 lg:px-0 lg:py-6" x-ref="hilo" aria-live="polite" aria-label="Conversación">
+      <template x-for="(m, i) in mensajes" :key="i">
+        <div class="flex" :class="m.rol === 'paciente' ? 'justify-end' : 'justify-start'">
+          <div class="max-w-[85%] rounded-2xl px-4 py-3 lg:max-w-[75%]"
+               :class="{
+                 'rounded-br-md bg-navy text-white': m.rol === 'paciente',
+                 'rounded-bl-md border border-borde bg-white': m.rol === 'asistente' && !m.urgencia,
+                 'rounded-bl-md border-2 border-critico bg-critico-50': m.urgencia,
+               }">
+            <p class="font-bold text-critico" x-show="m.urgencia">Llama al 112</p>
+            <p class="whitespace-pre-line" x-text="m.texto"></p>
+            <p class="mt-2 border-t border-borde pt-2 text-sm text-muted" x-show="m.fuente">Fuente: <span x-text="m.fuente"></span></p>
+          </div>
+        </div>
+      </template>
+      <div x-show="escribiendo" class="flex">
+        <div class="rounded-2xl rounded-bl-md border border-borde bg-white px-4 py-3 text-muted">Buscando en las guías…</div>
+      </div>
+
+      <div x-show="mensajes.length === 1" class="space-y-2 pt-2 md:grid md:grid-cols-3 md:gap-3 md:space-y-0">
+        <template x-for="s in sugerencias" :key="s">
+          <button type="button" class="block w-full rounded-xl border border-borde bg-white px-4 py-3 text-left font-medium text-navy hover:border-navy/40" @click="enviar(s)" x-text="s"></button>
+        </template>
+      </div>
+    </main>
+
+    <form class="flex gap-2 border-t border-borde bg-fondo px-4 py-3 lg:px-0 lg:pb-8" @submit.prevent="enviar(texto)">
+      <label for="pregunta" class="sr-only">Escribe tu pregunta</label>
+      <input id="pregunta" class="campo rounded-full" x-model="texto" placeholder="Escribe tu pregunta" autocomplete="off" maxlength="500">
+      <button type="submit" class="btn-primario size-12 shrink-0 px-0" :disabled="!texto.trim() || escribiendo" aria-label="Enviar"><span x-icon="send"></span></button>
+    </form>
+  </div></div>
+
+  <nav-paciente activa="asistente"></nav-paciente>
+
+  <script type="module">
+    import { iniciar, almacen, datos, farmaco, requierePaciente } from '/src/app.js'
+    requierePaciente()
+
+    // Señales de alarma: lista configurable desde administración. Se evalúan ANTES del LLM (PRD §5.4).
+    const alarmas = ['dolor en el pecho', 'dolor de pecho', 'no puedo respirar', 'dificultad para respirar', 'me ahogo', 'desmayo', 'me he desmayado', 'perdida de conocimiento', 'pérdida de conocimiento']
+    const normalizar = (s) => s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+
+    // SIMULACIÓN del RAG: en Laravel, AssistantProvider + recuperación sobre las guías cargadas.
+    function responder(pregunta) {
+      const q = normalizar(pregunta)
+      if (alarmas.some((a) => q.includes(normalizar(a)))) {
+        return { urgencia: true, texto: 'Lo que describes puede ser una urgencia. Llama ahora al 112 o acude al servicio de urgencias más cercano.' }
+      }
+      const mios = almacen.paciente().tratamientos.map((t) => farmaco(t.farmacoId)).filter(Boolean)
+      const f = mios.find((x) => q.includes(normalizar(x.nombre))) || (mios.length === 1 ? mios[0] : null)
+      if (f && /olvid/.test(q)) return { texto: f.dosis_olvidada, fuente: f.fuente }
+      if (f && /(para que|sirve)/.test(q)) return { texto: f.para_que_sirve, fuente: f.fuente }
+      if (f && /(efecto|sienta mal|secundari)/.test(q)) return { texto: f.efectos_secundarios, fuente: f.fuente }
+      return { texto: 'No tengo esa información. Consulta con tu profesional sanitario.' }
+    }
+
+    iniciar({
+      asistente: () => ({
+        texto: '',
+        escribiendo: false,
+        mensajes: [{ rol: 'asistente', texto: '¡Hola! Soy tu asistente Adhere. ¿En qué puedo ayudarte hoy?' }],
+        sugerencias: ['¿Para qué sirve mi medicación?', '¿Qué hago si olvido una dosis?', '¿Qué efectos secundarios puede tener?'],
+        enviar(t) {
+          t = t.trim()
+          if (!t || this.escribiendo) return
+          this.mensajes.push({ rol: 'paciente', texto: t })
+          this.texto = ''
+          this.escribiendo = true
+          this.bajar()
+          setTimeout(() => {
+            this.mensajes.push({ rol: 'asistente', ...responder(t) })
+            this.escribiendo = false
+            this.bajar()
+          }, 700)
+        },
+        bajar() { this.$nextTick(() => this.$refs.hilo.scrollTo({ top: this.$refs.hilo.scrollHeight, behavior: 'smooth' })) },
+      }),
+    })
+  </script>
+</body>
+</html>

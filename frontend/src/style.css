@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+/* Tokens de diseño Adhere (PRD §6 + DESIGN.md). Única fuente de color/tipografía. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, sans-serif;
+
+  --color-navy: #14284B;
+  --color-navy-700: #1E3760;
+  --color-navy-50: #EEF2F8;
+  --color-salud: #7ED957;
+  --color-salud-600: #4FA82B;
+  --color-salud-50: #EEFAE6;
+  --color-aviso: #FFC72C;
+  --color-aviso-50: #FFF8E1;
+
+  --color-ok: #2EAD5B;
+  --color-ok-50: #EAF7EF;
+  --color-mejorable: #F5A623;
+  --color-mejorable-50: #FEF5E6;
+  --color-critico: #E0393E;
+  --color-critico-50: #FDECEC;
+
+  --color-fondo: #F5F8FB;
+  --color-borde: #E5EBF2;
+  --color-texto: #1F2937;
+  --color-muted: #5B6472;
+
+  --radius-card: 0.75rem;
+  --shadow-card: 0 1px 3px rgba(20, 40, 75, 0.05), 0 4px 12px rgba(20, 40, 75, 0.04);
+  --shadow-flotante: 0 20px 32px -8px rgba(20, 40, 75, 0.18);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-fondo text-texto font-sans antialiased; }
+  h1, h2, h3 { @apply font-display text-navy; }
+  :focus-visible { outline: 3px solid var(--color-navy); outline-offset: 2px; }
+  [x-cloak] { display: none !important; }
+  fieldset { min-width: 0; }
+}
+
+@utility tnum { font-feature-settings: "tnum" on, "cv02" on; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold min-h-12 px-6 transition active:scale-[0.98] disabled:cursor-not-allowed; }
+
+@layer components {
+  /* Breakpoints: móvil < 768 px · tablet md (768–1023) · escritorio lg (≥ 1024, barra lateral de 16rem). */
+
+  /* Pantallas sin navegación (onboarding, barreras): en tablet/escritorio se muestran como tarjeta centrada. */
+  .app-shell { @apply mx-auto min-h-dvh max-w-md bg-fondo flex flex-col
+    md:my-10 md:min-h-0 md:max-w-xl md:rounded-2xl md:border md:border-borde md:bg-white md:px-10! md:py-10! md:shadow-card; }
+
+  /* Pantallas con pestañas: deja sitio a la barra inferior (móvil/tablet) o a la lateral (escritorio). */
+  .app-tab { @apply min-h-dvh pb-24 lg:pb-12 lg:pl-64; }
+  .contenido { @apply mx-auto w-full max-w-md md:max-w-2xl lg:max-w-5xl lg:px-6; }
+  .app-header { @apply px-5 pt-6 pb-3 text-center font-display font-bold tracking-wide text-navy uppercase text-base
+    lg:px-0 lg:pt-10 lg:pb-6 lg:text-left lg:text-3xl lg:normal-case lg:tracking-tight; }
+
+  /* Aviso flotante: encima de la barra inferior o centrado en el área de contenido. */
+  .aviso-flotante { @apply fixed inset-x-0 bottom-20 z-40 mx-auto flex max-w-md justify-center px-5 lg:bottom-8 lg:max-w-none lg:pl-64; }
+
+  .card { @apply bg-white border border-borde rounded-card shadow-card; }
+
+  .btn-primario { @apply btn bg-navy text-white hover:bg-navy-700 disabled:bg-[#8A96A8]; }
+  .btn-secundario { @apply btn bg-white text-navy border border-[#D0DBE5] hover:bg-fondo; }
+  .btn-aviso { @apply btn bg-aviso text-navy hover:brightness-95; }
+  .btn-salud { @apply btn bg-salud text-navy hover:brightness-95; }
+  .btn-texto { @apply inline-flex items-center gap-1 font-semibold text-navy underline-offset-4 hover:underline min-h-12 px-2; }
+
+  .campo-label { @apply block font-semibold text-navy mb-1.5; }
+  .campo-ayuda { @apply block text-sm text-muted mb-2; }
+  .campo { @apply w-full min-h-12 rounded-lg border border-[#D0DBE5] bg-white px-4 text-texto placeholder:text-[#8A96A8] focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20; }
+  .campo-error { @apply mt-1.5 text-sm font-medium text-critico; }
+
+  .opcion { @apply flex w-full items-center justify-between gap-3 rounded-xl border-2 border-borde bg-white px-4 py-3 min-h-14 text-left font-semibold text-navy transition; }
+  .opcion[aria-pressed="true"], .opcion[aria-checked="true"] { @apply border-navy bg-navy-50; }
+
+  /* Hoja inferior en móvil; ventana centrada desde tablet. */
+  .hoja { @apply fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md rounded-t-2xl bg-white p-5 pb-8 shadow-flotante
+    md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:w-[calc(100%-4rem)] md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:p-7
+    lg:left-[calc(50%+8rem)]; }
+  .modal { @apply fixed inset-0 z-50 flex items-center justify-center p-5 lg:pl-64; }
+  .velo { @apply fixed inset-0 z-40 bg-navy/60; }
+
+  .codigo-paciente { @apply font-semibold uppercase tracking-[0.02em] tnum; }
+}
+
+/* Vista simplificada: textos más grandes y controles más holgados. */
+html[data-vista="simple"] .solo-completa { display: none !important; }
+html[data-vista="completa"] .solo-simple { display: none !important; }
+
+/* ---------- Panel clínico (solo escritorio, PRD §2) ---------- */
+@layer components {
+  .panel { @apply min-h-dvh min-w-[1024px] pl-64; }
+  .panel-contenido { @apply mx-auto max-w-[1400px] px-8 py-8; }
+  .tabla-clinica th { @apply h-11 px-4 text-left text-[11px] font-semibold tracking-wider text-muted uppercase; }
+  .tabla-clinica td { @apply px-4 py-3 align-middle; }
+  .tabla-clinica tbody tr { @apply border-t border-[#F0F4F8]; }
+  .pill { @apply inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold; }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  .area-impresion, .area-impresion * { visibility: visible; }
+  .area-impresion { position: fixed; inset: 0; padding: 3rem; }
+  .no-imprimir { display: none !important; }
+}

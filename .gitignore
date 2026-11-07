@@ -1,0 +1,7 @@
+# Prototipo navegable
+frontend/node_modules/
+frontend/dist/
+
+# Sistema
+.DS_Store
+Thumbs.db

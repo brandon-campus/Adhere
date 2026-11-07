@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <title>Prototipo · Adhere</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="indice">
+  <main class="mx-auto max-w-3xl px-6 py-10">
+    <div class="flex items-center gap-3">
+      <img src="/icono.svg" alt="" class="size-12 rounded-xl">
+      <div>
+        <h1 class="text-2xl font-bold">Adhere · Prototipo navegable</h1>
+        <p class="text-muted">Solo para revisión. Todos los datos son [DEMO] y se guardan en este navegador.</p>
+      </div>
+    </div>
+
+    <section class="card mt-8 p-5">
+      <h2 class="text-lg font-bold">App del paciente</h2>
+      <p class="mt-1 text-muted">Ábrela desde el móvil o con la vista móvil del navegador (F12 › icono de dispositivo).</p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <button type="button" class="btn-primario" @click="nuevo">Empezar como paciente nuevo</button>
+        <button type="button" class="btn-secundario" @click="demo">Entrar con paciente de ejemplo</button>
+      </div>
+      <p class="mt-3 text-sm text-muted">Códigos de prueba: <span class="codigo-paciente">PAC-TGN-001</span> y <span class="codigo-paciente">PAC-TGN-003</span> (válidos con datos precargados), <span class="codigo-paciente">PAC-TGN-005</span> (válido sin precarga), <span class="codigo-paciente">PAC-TGN-002</span> (ya vinculado) y <span class="codigo-paciente">PAC-TGN-004</span> (desactivado).</p>
+
+      <h3 class="mt-6 font-sans font-bold text-navy">Pantallas</h3>
+      <ol class="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <template x-for="p in pantallas" :key="p.href">
+          <li><a :href="p.href" class="btn-texto min-h-10" x-text="p.t"></a></li>
+        </template>
+      </ol>
+    </section>
+
+    <section class="card mt-4 p-5">
+      <h2 class="text-lg font-bold">Panel clínico</h2>
+      <p class="mt-1 text-muted">Solo escritorio. 8 pacientes [DEMO] con 6 meses de historial.</p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a href="/clinico/login.html" class="btn-primario">Entrar al panel clínico</a>
+        <button type="button" class="btn-secundario" @click="reiniciarPanel">Borrar notas, altas y cambios del panel</button>
+      </div>
+      <ol class="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <li><a href="/clinico/login.html" class="btn-texto min-h-10">Acceso profesional</a></li>
+        <li><a href="/clinico/pacientes.html" class="btn-texto min-h-10">Pacientes activos</a></li>
+        <li><a href="/clinico/paciente.html?id=PAC-TGN-003" class="btn-texto min-h-10">Ficha del paciente (PAC-TGN-003)</a></li>
+        <li><a href="/clinico/alertas.html" class="btn-texto min-h-10">Alertas críticas</a></li>
+      </ol>
+    </section>
+  </main>
+  <script type="module">
+    import { iniciar, almacen, cargarPacienteDemo } from '/src/app.js'
+    import { estadoPanel } from '/src/clinico.js'
+    iniciar({
+      indice: () => ({
+        pantallas: [
+          { t: '1. Bienvenida', href: '/paciente/bienvenida.html' },
+          { t: '2. Aviso legal', href: '/paciente/aviso-legal.html' },
+          { t: '3. Tu perfil (paso 1)', href: '/paciente/registro-perfil.html' },
+          { t: '4. Configuración (paso 2)', href: '/paciente/registro-configuracion.html' },
+          { t: '5. Instalar y activar avisos', href: '/paciente/instalar.html' },
+          { t: 'Iniciar sesión (otro móvil)', href: '/paciente/iniciar-sesion.html' },
+          { t: 'Inicio', href: '/paciente/inicio.html' },
+          { t: 'Gráfico mensual', href: '/paciente/adherencia.html' },
+          { t: 'Asistente', href: '/paciente/asistente.html' },
+          { t: 'Tratamiento', href: '/paciente/tratamiento.html' },
+          { t: 'Mi enfermedad', href: '/paciente/enfermedad.html' },
+          { t: 'Mi perfil', href: '/paciente/perfil.html' },
+        ],
+        nuevo() { almacen.reiniciar(); location.href = '/paciente/bienvenida.html' },
+        demo() { cargarPacienteDemo(); location.href = '/paciente/inicio.html' },
+        reiniciarPanel() { estadoPanel.reiniciar(); location.reload() },
+      }),
+    })
+  </script>
+</body>
+</html>

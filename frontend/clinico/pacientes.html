@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <title>Pacientes activos · Adhere</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="listado" class="text-[15px]">
+  <sidebar-clinico activa="pacientes"></sidebar-clinico>
+
+  <div class="panel">
+    <main class="panel-contenido">
+      <header class="flex items-end justify-between gap-4">
+        <div>
+          <h1 class="text-3xl font-bold tracking-tight">Pacientes activos</h1>
+          <p class="mt-1 text-muted">
+            <span class="tnum" x-text="todos.length"></span> pacientes
+            <template x-if="conteo.critica"><span> · <span class="tnum font-semibold text-[#B42318]" x-text="conteo.critica"></span> en estado crítico</span></template>
+          </p>
+        </div>
+        <button type="button" class="btn-secundario" @click="exportar"><span x-icon="download"></span>Exportar CSV</button>
+      </header>
+
+      <!-- Filtros -->
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <div class="relative w-80">
+          <label for="buscar" class="sr-only">Buscar por código o tratamiento</label>
+          <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-muted" x-icon="search" data-clase="size-4"></span>
+          <input id="buscar" type="search" class="campo min-h-10 pl-10 text-sm" placeholder="Buscar por código o tratamiento" x-model="busqueda">
+        </div>
+        <label for="patologia" class="sr-only">Patología</label>
+        <select id="patologia" class="campo min-h-10 w-auto pr-10 text-sm" x-model="patologia">
+          <option value="">Todas las patologías</option>
+          <template x-for="e in $datos.enfermedades.filter(e => e.activa)" :key="e.id"><option :value="e.id" x-text="e.nombre"></option></template>
+        </select>
+        <div class="ml-auto flex rounded-full border border-borde bg-white p-1" role="radiogroup" aria-label="Filtrar por estado">
+          <template x-for="f in filtrosEstado" :key="f.id">
+            <button type="button" role="radio" :aria-checked="estado === f.id" @click="estado = f.id"
+                    class="flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition"
+                    :class="estado === f.id ? 'bg-navy text-white' : 'text-navy hover:bg-fondo'">
+              <span x-show="f.id !== ''" class="size-2 rounded-full" :class="NIVELES[f.id]?.punto"></span>
+              <span x-text="f.texto"></span>
+              <span class="tnum text-xs opacity-70" x-text="f.id ? (conteo[f.id] || 0) : todos.length"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Tabla -->
+      <div class="card mt-4 overflow-x-auto">
+        <table class="tabla-clinica w-full">
+          <thead class="bg-[#F8FAFD]">
+            <tr><template x-for="c in columnas" :key="c.id"><th scope="col" :class="c.clase" x-text="c.titulo"></th></template></tr>
+          </thead>
+          <tbody>
+            <template x-for="p in filtrados" :key="p.id">
+              <tr class="cursor-pointer hover:bg-[#FAFCFE]" @click="abrir(p)">
+                <template x-for="c in columnas" :key="c.id">
+                  <td :class="c.clase">
+                    <!-- Código + patología -->
+                    <template x-if="c.id === 'codigo'">
+                      <a :href="'/clinico/paciente.html?id=' + p.id" class="block" @click.stop>
+                        <span class="codigo-paciente block text-navy" x-text="p.codigo"></span>
+                        <span class="block text-xs font-semibold tracking-wide text-muted uppercase" x-text="$fmtC.enfermedades(p.enfermedades)"></span>
+                      </a>
+                    </template>
+                    <!-- Tratamiento -->
+                    <template x-if="c.id === 'tratamiento'">
+                      <ul class="space-y-1">
+                        <template x-for="m in p.meds" :key="m.f"><li class="leading-snug"><span class="font-medium" x-text="m.nombre"></span> <span class="text-muted" x-text="m.dosis"></span><span class="block text-sm text-muted" x-text="m.frecuencia"></span></li></template>
+                      </ul>
+                    </template>
+                    <!-- Adherencia por medicamento: un cuadrado por fármaco -->
+                    <template x-if="c.id === 'adherencia'">
+                      <ul class="space-y-1.5">
+                        <template x-for="m in p.meds" :key="m.f">
+                          <li class="flex items-center gap-2">
+                            <span class="flex size-6 shrink-0 items-center justify-center rounded-md" :class="NIVELES[m.nivel].cuadro" :title="NIVELES[m.nivel].texto" x-icon.dyn="NIVELES[m.nivel].icono" data-clase="size-3.5 stroke-[2.6]"></span>
+                            <span class="tnum w-10 text-right font-semibold" x-text="m.pct === null ? '—' : m.pct + '%'"></span>
+                            <span class="text-muted" x-text="m.nombre"></span>
+                            <span class="sr-only" x-text="NIVELES[m.nivel].texto"></span>
+                          </li>
+                        </template>
+                      </ul>
+                    </template>
+                    <!-- Tendencia -->
+                    <template x-if="c.id === 'tendencia'">
+                      <span class="flex items-center gap-1.5 font-semibold" :class="TENDENCIA[p.tendencia].clase" x-show="!p.nuevo">
+                        <span x-icon.dyn="TENDENCIA[p.tendencia].icono" data-clase="size-4"></span><span x-text="TENDENCIA[p.tendencia].texto"></span>
+                      </span>
+                    </template>
+                    <!-- Estado -->
+                    <template x-if="c.id === 'estado'">
+                      <span class="pill" :class="NIVELES[p.estado].pill"><span class="size-1.5 rounded-full" :class="NIVELES[p.estado].punto"></span><span x-text="NIVELES[p.estado].texto"></span></span>
+                    </template>
+                    <!-- Última toma -->
+                    <template x-if="c.id === 'ultima'">
+                      <span :class="p.diasSinRegistro >= cfg.diasSinRegistroAlerta ? 'font-semibold text-[#B42318]' : ''" x-text="p.nuevo ? 'Pendiente de registro' : $fmtC.relativa(p.ultima)"></span>
+                    </template>
+                    <!-- Notas -->
+                    <template x-if="c.id === 'notas'">
+                      <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-borde px-2.5 text-sm font-semibold text-navy hover:bg-fondo" @click.stop="notaRapida = { p, texto: '' }" :aria-label="'Añadir nota a ' + p.codigo">
+                        <span x-icon="notebook-pen" data-clase="size-4"></span><span class="tnum" x-text="p.notas.length || ''"></span>
+                      </button>
+                    </template>
+                  </td>
+                </template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <p class="px-6 py-10 text-center text-muted" x-show="!filtrados.length">No hay pacientes que coincidan con los filtros.</p>
+      </div>
+      <p class="mt-3 text-sm text-muted">Adherencia de los últimos <span x-text="cfg.periodoDias"></span> días. Buena ≥ <span x-text="cfg.umbrales.buena"></span> % · Mejorable <span x-text="cfg.umbrales.mejorable"></span>–<span x-text="cfg.umbrales.buena - 1"></span> % · Crítica &lt; <span x-text="cfg.umbrales.mejorable"></span> %.</p>
+    </main>
+  </div>
+
+  <!-- Nota rápida -->
+  <template x-if="notaRapida">
+    <div>
+      <div class="fixed inset-0 z-40 bg-navy/50" @click="notaRapida = null"></div>
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-6 pointer-events-none">
+        <form class="card pointer-events-auto w-full max-w-lg p-7 shadow-flotante" role="dialog" aria-modal="true" aria-labelledby="t-nota" x-trap.noscroll="true" @submit.prevent="guardarNota" @keydown.escape="notaRapida = null">
+          <h2 id="t-nota" class="text-xl font-bold">Nota clínica · <span class="codigo-paciente" x-text="notaRapida.p.codigo"></span></h2>
+          <label for="nota" class="sr-only">Texto de la nota</label>
+          <textarea id="nota" class="campo mt-4 min-h-32 py-3" x-model="notaRapida.texto" x-init="$el.focus()" placeholder="Escribe la nota"></textarea>
+          <p class="mt-2 text-xs text-muted">Las notas se guardan cifradas y solo las ve el equipo sanitario.</p>
+          <div class="mt-5 flex justify-end gap-3">
+            <button type="button" class="btn-secundario" @click="notaRapida = null">Cancelar</button>
+            <button type="submit" class="btn-primario" :disabled="!notaRapida.texto.trim()">Guardar nota</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </template>
+
+  <script type="module">
+    import { iniciar } from '/src/app.js'
+    import { pacientes, config, NIVELES, TENDENCIA, fmtC, estadoPanel, exportarCSV, nuevoPaciente, farmaco } from '/src/clinico.js'
+    import Alpine from 'alpinejs'
+    Alpine.magic('fmtC', () => fmtC)
+    const ORDEN = { critica: 0, mejorable: 1, buena: 2, 'sin-datos': 3 }
+    const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+    iniciar({
+      nuevoPaciente,
+      listado: () => ({
+        NIVELES, TENDENCIA, cfg: config,
+        todos: pacientes(),
+        busqueda: '', patologia: '', estado: '',
+        notaRapida: null,
+        // Columnas definidas en un único sitio: fáciles de cambiar cuando lleguen las definitivas [A CONFIRMAR].
+        columnas: [
+          { id: 'codigo', titulo: 'Código', clase: 'w-44' },
+          { id: 'tratamiento', titulo: 'Tratamiento' },
+          { id: 'adherencia', titulo: 'Adherencia por medicamento' },
+          { id: 'tendencia', titulo: 'Tendencia', clase: 'w-32' },
+          { id: 'estado', titulo: 'Estado', clase: 'w-32' },
+          { id: 'ultima', titulo: 'Última toma', clase: 'w-44' },
+          { id: 'notas', titulo: 'Notas', clase: 'w-20 text-right' },
+        ],
+        filtrosEstado: [{ id: '', texto: 'Todos' }, { id: 'buena', texto: 'Buena' }, { id: 'mejorable', texto: 'Mejorable' }, { id: 'critica', texto: 'Crítica' }],
+        get conteo() { return this.todos.reduce((c, p) => ({ ...c, [p.estado]: (c[p.estado] || 0) + 1 }), {}) },
+        get filtrados() {
+          const q = norm(this.busqueda.trim())
+          return this.todos
+            .filter((p) => !this.estado || p.estado === this.estado)
+            .filter((p) => !this.patologia || p.enfermedades.includes(this.patologia))
+            .filter((p) => !q || norm(p.codigo).includes(q) || p.meds.some((m) => norm(m.nombre + ' ' + (farmaco(m.f)?.principio || '')).includes(q)))
+            .sort((a, b) => ORDEN[a.estado] - ORDEN[b.estado] || a.codigo.localeCompare(b.codigo))
+        },
+        abrir(p) { location.href = '/clinico/paciente.html?id=' + p.id },
+        guardarNota() {
+          const panel = estadoPanel.get()
+          ;(panel.notas[this.notaRapida.p.id] ??= []).unshift({ texto: this.notaRapida.texto.trim(), fecha: new Date().toISOString(), autor: config.medico.nombre })
+          estadoPanel.set({ notas: panel.notas })
+          this.todos = pacientes()
+          this.notaRapida = null
+        },
+        exportar() { exportarCSV(this.filtrados) },
+      }),
+    })
+  </script>
+</body>
+</html>

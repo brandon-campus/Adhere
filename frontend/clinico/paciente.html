@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <title>Ficha del paciente · Adhere</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="ficha" class="text-[15px]">
+  <sidebar-clinico activa="pacientes"></sidebar-clinico>
+
+  <div class="panel">
+    <main class="panel-contenido" x-show="p">
+      <a href="/clinico/pacientes.html" class="btn-texto -ml-2 min-h-10 text-sm"><span x-icon="arrow-left" data-clase="size-4"></span>Pacientes activos</a>
+
+      <!-- Cabecera -->
+      <header class="mt-2 flex items-start justify-between gap-6">
+        <div>
+          <div class="flex items-center gap-3">
+            <h1 class="codigo-paciente font-display text-3xl text-navy" x-text="p?.codigo"></h1>
+            <span class="pill" :class="NIVELES[p?.estado]?.pill"><span class="size-1.5 rounded-full" :class="NIVELES[p?.estado]?.punto"></span><span x-text="NIVELES[p?.estado]?.texto"></span></span>
+            <span class="pill border-borde bg-fondo text-muted" x-show="p && !p.activo">Desactivado</span>
+          </div>
+          <p class="mt-1 text-muted">
+            <span x-text="$fmtC.enfermedades(p?.enfermedades || [])"></span> ·
+            <span x-text="p?.nuevo ? 'Pendiente de registro en la app' : 'En seguimiento desde ' + $fmtC.fecha(p?.alta)"></span>
+          </p>
+        </div>
+        <div class="flex shrink-0 gap-2">
+          <button type="button" class="btn-secundario min-h-10 text-sm" @click="modal = 'regenerar'"><span x-icon="refresh-cw" data-clase="size-4"></span>Regenerar código</button>
+          <button type="button" class="btn-secundario min-h-10 text-sm" x-show="p?.activo" @click="modal = 'desactivar'"><span x-icon="user-x" data-clase="size-4"></span>Desactivar</button>
+          <button type="button" class="btn-secundario min-h-10 text-sm" x-show="p && !p.activo" @click="reactivar"><span x-icon="user-check" data-clase="size-4"></span>Reactivar</button>
+        </div>
+      </header>
+
+      <!-- Fila 1: evolución (65 %) + adherencia actual (35 %) -->
+      <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+        <section class="card p-6" aria-labelledby="t-evol">
+          <div class="flex items-baseline justify-between">
+            <h2 id="t-evol" class="font-sans text-base font-bold">Evolución de la adherencia</h2>
+            <span class="text-xs font-semibold tracking-wide text-muted uppercase">Últimos 6 meses</span>
+          </div>
+          <div class="mt-6 flex h-56 items-end gap-4" aria-hidden="true">
+            <template x-for="m in evolucion" :key="m.etiqueta">
+              <div class="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                <span class="tnum text-sm font-semibold" x-text="m.pct === null ? '—' : m.pct + '%'"></span>
+                <div class="w-full max-w-20 rounded-t-md" :class="[NIVELES[m.nivel].barra, m.enCurso && 'opacity-60']" :style="`height: ${m.pct ?? 0}%`"></div>
+                <span class="text-xs font-semibold text-muted uppercase" x-text="m.etiqueta + (m.enCurso ? '*' : '')"></span>
+              </div>
+            </template>
+          </div>
+          <p class="mt-3 text-xs text-muted">* Mes en curso. Color según el umbral del semáforo.</p>
+          <table class="sr-only"><caption>Adherencia mensual</caption><tr><th>Mes</th><th>Adherencia</th></tr>
+            <template x-for="m in evolucion" :key="m.etiqueta"><tr><td x-text="m.etiqueta"></td><td x-text="m.pct === null ? 'Sin datos' : m.pct + '% ' + NIVELES[m.nivel].texto"></td></tr></template>
+          </table>
+        </section>
+
+        <section class="card p-6" aria-labelledby="t-actual">
+          <h2 id="t-actual" class="font-sans text-base font-bold">Adherencia actual</h2>
+          <p class="text-sm text-muted">Últimos <span x-text="cfg.periodoDias"></span> días, por medicamento</p>
+          <ul class="mt-5 space-y-4">
+            <template x-for="m in p?.meds || []" :key="m.f">
+              <li class="flex items-center gap-3">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-lg" :class="NIVELES[m.nivel].cuadro" x-icon.dyn="NIVELES[m.nivel].icono" data-clase="size-5 stroke-[2.4]"></span>
+                <span class="min-w-0 flex-1"><span class="block font-semibold" x-text="m.nombre"></span><span class="block text-sm text-muted" x-text="NIVELES[m.nivel].texto"></span></span>
+                <span class="tnum font-display text-2xl font-bold" x-text="m.pct === null ? '—' : m.pct + '%'"></span>
+              </li>
+            </template>
+          </ul>
+          <ul class="mt-6 space-y-1.5 border-t border-borde pt-4 text-sm">
+            <li class="flex items-center gap-2"><span class="size-2 rounded-full bg-ok"></span>Buena<span class="ml-auto tnum text-muted">≥ <span x-text="cfg.umbrales.buena"></span> %</span></li>
+            <li class="flex items-center gap-2"><span class="size-2 rounded-full bg-mejorable"></span>Mejorable<span class="ml-auto tnum text-muted"><span x-text="cfg.umbrales.mejorable"></span>–<span x-text="cfg.umbrales.buena - 1"></span> %</span></li>
+            <li class="flex items-center gap-2"><span class="size-2 rounded-full bg-critico"></span>Crítica<span class="ml-auto tnum text-muted">&lt; <span x-text="cfg.umbrales.mejorable"></span> %</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- Medicación -->
+      <section class="card mt-6 overflow-hidden" aria-labelledby="t-med">
+        <h2 id="t-med" class="px-6 pt-5 pb-3 font-sans text-base font-bold">Medicación</h2>
+        <table class="tabla-clinica w-full">
+          <thead class="bg-[#F8FAFD]"><tr><th scope="col">Medicamento</th><th scope="col">Pauta</th><th scope="col">Adherencia</th><th scope="col">Semáforo</th><th scope="col">Inventario</th><th scope="col">Observaciones</th></tr></thead>
+          <tbody>
+            <template x-for="m in p?.meds || []" :key="m.f">
+              <tr>
+                <td class="font-semibold" x-text="m.nombre"></td>
+                <td class="text-muted" x-text="m.pauta + ' · ' + m.horas.join(', ')"></td>
+                <td>
+                  <div class="flex items-center gap-3">
+                    <span class="tnum w-10 font-semibold" x-text="m.pct === null ? '—' : m.pct + '%'"></span>
+                    <span class="h-1.5 w-28 rounded-full bg-[#EDF2F7]"><span class="block h-1.5 rounded-full" :class="NIVELES[m.nivel].barra" :style="`width: ${m.pct ?? 0}%`"></span></span>
+                  </div>
+                </td>
+                <td><span class="pill" :class="NIVELES[m.nivel].pill"><span class="size-1.5 rounded-full" :class="NIVELES[m.nivel].punto"></span><span x-text="NIVELES[m.nivel].texto"></span></span></td>
+                <td :class="m.inv === 0 && 'font-semibold text-[#B42318]'" x-text="m.inv === null ? 'Sin indicar' : (m.inv === 0 ? 'Agotado' : m.inv + ' uds.')"></td>
+                <td class="text-sm text-muted" x-text="observacion(m)"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Barreras + sugerencias -->
+      <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+        <section class="card p-6" aria-labelledby="t-barreras">
+          <div class="flex items-baseline justify-between">
+            <h2 id="t-barreras" class="font-sans text-base font-bold">Barreras reportadas</h2>
+            <span class="text-xs font-semibold tracking-wide text-muted uppercase">Últimos 90 días · <span class="tnum" x-text="barreras.total"></span> reportes</span>
+          </div>
+          <template x-if="!barreras.total"><p class="mt-4 text-muted">El paciente no ha reportado barreras en este periodo.</p></template>
+          <template x-if="barreras.total">
+            <div class="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-2">
+              <div>
+                <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">Por dimensión OMS</h3>
+                <ul class="mt-3 space-y-3">
+                  <template x-for="d in barreras.porDimension" :key="d.id">
+                    <li>
+                      <div class="flex justify-between text-sm"><span :class="d.total ? 'font-medium' : 'text-muted'" x-text="d.texto"></span><span class="tnum font-semibold" x-text="d.total"></span></div>
+                      <div class="mt-1 h-1.5 rounded-full bg-[#EDF2F7]"><div class="h-1.5 rounded-full bg-navy" :style="`width: ${barreras.total ? (d.total / maxDim) * 100 : 0}%`"></div></div>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+              <div>
+                <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">Motivos</h3>
+                <ul class="mt-3 divide-y divide-borde">
+                  <template x-for="b in barreras.porBarrera" :key="b.barrera.id">
+                    <li class="flex items-center gap-3 py-2">
+                      <span class="tnum flex size-7 shrink-0 items-center justify-center rounded-md bg-navy-50 text-sm font-bold text-navy" x-text="b.total"></span>
+                      <span class="min-w-0 flex-1"><span class="block text-sm font-medium" x-text="b.barrera.texto"></span><span class="block text-xs text-muted" x-text="$datos.dimensionesOMS[b.barrera.dimension]"></span></span>
+                      <span class="text-xs text-muted" x-text="'Última: ' + $fmtC.fechaCorta(b.ultima)"></span>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </div>
+          </template>
+        </section>
+
+        <section class="card p-6" aria-labelledby="t-sug">
+          <h2 id="t-sug" class="flex items-center gap-2 font-sans text-base font-bold"><span x-icon="lightbulb" class="text-mejorable"></span>Sugerencias para el facultativo</h2>
+          <p class="text-sm text-muted">Según las barreras más frecuentes.</p>
+          <ul class="mt-4 space-y-3">
+            <template x-for="s in sug" :key="s.barrera.id">
+              <li class="rounded-lg border border-borde p-3">
+                <p class="text-xs font-semibold text-muted"><span x-text="s.barrera.texto"></span> · <span class="tnum" x-text="s.total"></span> veces</p>
+                <p class="mt-1 text-sm" x-text="s.texto"></p>
+              </li>
+            </template>
+          </ul>
+          <p class="mt-4 text-muted" x-show="!sug.length">Sin sugerencias: no hay barreras reportadas.</p>
+        </section>
+      </div>
+
+      <!-- Intervenciones + notas -->
+      <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <section class="card p-6" aria-labelledby="t-int">
+          <h2 id="t-int" class="font-sans text-base font-bold">Intervenciones realizadas</h2>
+          <form class="mt-4 flex gap-2" @submit.prevent="agregar('intervenciones')">
+            <label for="int-fecha" class="sr-only">Fecha</label>
+            <input id="int-fecha" type="date" class="campo min-h-10 w-40 text-sm" x-model="nuevaIntervencion.fecha" :max="hoyISO">
+            <label for="int-texto" class="sr-only">Intervención</label>
+            <input id="int-texto" class="campo min-h-10 text-sm" x-model="nuevaIntervencion.texto" placeholder="Ej.: llamada para revisar horarios">
+            <button type="submit" class="btn-primario min-h-10 shrink-0 px-4 text-sm" :disabled="!nuevaIntervencion.texto.trim()">Añadir</button>
+          </form>
+          <ol class="relative mt-5 space-y-4 border-l-2 border-borde pl-5" x-show="p?.intervenciones.length">
+            <template x-for="(i, k) in p?.intervenciones || []" :key="k">
+              <li class="relative">
+                <span class="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full border-2 border-white bg-navy ring-2 ring-borde"></span>
+                <p class="text-xs font-semibold text-muted"><span x-text="$fmtC.fecha(i.fecha)"></span> · <span x-text="i.autor"></span></p>
+                <p class="mt-0.5 text-sm" x-text="i.texto"></p>
+              </li>
+            </template>
+          </ol>
+          <p class="mt-4 text-sm text-muted" x-show="!p?.intervenciones.length">Todavía no hay intervenciones registradas.</p>
+        </section>
+
+        <section class="card p-6" aria-labelledby="t-notas">
+          <h2 id="t-notas" class="font-sans text-base font-bold">Notas clínicas</h2>
+          <form class="mt-4" @submit.prevent="agregar('notas')">
+            <label for="nota" class="sr-only">Nueva nota</label>
+            <textarea id="nota" class="campo min-h-20 py-2.5 text-sm" x-model="nuevaNota" placeholder="Escribe una nota"></textarea>
+            <div class="mt-2 flex items-center justify-between">
+              <p class="text-xs text-muted">Se guardan cifradas.</p>
+              <button type="submit" class="btn-primario min-h-10 px-4 text-sm" :disabled="!nuevaNota.trim()">Guardar nota</button>
+            </div>
+          </form>
+          <ul class="mt-4 space-y-3">
+            <template x-for="(n, k) in p?.notas || []" :key="k">
+              <li class="rounded-lg bg-fondo p-3">
+                <p class="text-xs font-semibold text-muted"><span x-text="$fmtC.fecha(n.fecha)"></span> · <span x-text="n.autor"></span></p>
+                <p class="mt-1 text-sm whitespace-pre-line" x-text="n.texto"></p>
+              </li>
+            </template>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <main class="panel-contenido" x-show="!p">
+      <p class="text-muted">No se encontró el paciente, o no tienes acceso a él.</p>
+      <a href="/clinico/pacientes.html" class="btn-primario mt-4">Volver a pacientes</a>
+    </main>
+  </div>
+
+  <!-- Confirmaciones -->
+  <template x-if="modal">
+    <div>
+      <div class="fixed inset-0 z-40 bg-navy/50" @click="cerrarModal"></div>
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-6 pointer-events-none">
+        <div class="card pointer-events-auto w-full max-w-md p-7 shadow-flotante" role="alertdialog" aria-modal="true" aria-labelledby="t-modal" x-trap.noscroll="true" @keydown.escape="cerrarModal">
+          <template x-if="modal === 'regenerar'">
+            <div>
+              <h2 id="t-modal" class="text-xl font-bold">¿Regenerar el código?</h2>
+              <p class="mt-2">El código actual dejará de funcionar y la sesión del paciente se cerrará en su móvil. Tendrá que entrar con el código nuevo. Su historial se conserva.</p>
+              <div class="mt-6 flex justify-end gap-3"><button type="button" class="btn-secundario" @click="cerrarModal">Cancelar</button><button type="button" class="btn-primario" @click="regenerar">Regenerar</button></div>
+            </div>
+          </template>
+          <template x-if="modal === 'codigo'">
+            <div class="area-impresion">
+              <h2 id="t-modal" class="text-xl font-bold">Código nuevo</h2>
+              <p class="codigo-paciente mt-4 rounded-xl border-2 border-dashed border-navy/30 bg-navy-50 py-5 text-center font-display text-3xl text-navy" x-text="p.codigo"></p>
+              <div class="no-imprimir mt-6 flex justify-end gap-3"><button type="button" class="btn-secundario" @click="window.print()">Imprimir</button><button type="button" class="btn-primario" @click="cerrarModal">Listo</button></div>
+            </div>
+          </template>
+          <template x-if="modal === 'desactivar'">
+            <div>
+              <h2 id="t-modal" class="text-xl font-bold">¿Desactivar al paciente?</h2>
+              <p class="mt-2">Dejará de aparecer en Pacientes activos y no podrá registrar tomas. Sus datos se conservan según el plazo de conservación del estudio.</p>
+              <div class="mt-6 flex justify-end gap-3"><button type="button" class="btn-secundario" @click="cerrarModal">Cancelar</button><button type="button" class="btn bg-critico text-white" @click="desactivar">Desactivar</button></div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script type="module">
+    import { iniciar } from '/src/app.js'
+    import { paciente, evolucionMensual, barrerasDe, sugerencias, config, NIVELES, fmtC, estadoPanel, nuevoPaciente, siguienteCodigo } from '/src/clinico.js'
+    import Alpine from 'alpinejs'
+    Alpine.magic('fmtC', () => fmtC)
+    const id = new URLSearchParams(location.search).get('id')
+    iniciar({
+      nuevoPaciente,
+      ficha: () => ({
+        NIVELES, cfg: config,
+        p: null, evolucion: [], barreras: { total: 0, porDimension: [], porBarrera: [] }, sug: [],
+        modal: null,
+        nuevaNota: '',
+        nuevaIntervencion: { fecha: new Date().toISOString().slice(0, 10), texto: '' },
+        hoyISO: new Date().toISOString().slice(0, 10),
+        get maxDim() { return Math.max(1, ...this.barreras.porDimension.map((d) => d.total)) },
+        init() {
+          this.cargar()
+          // SERVIDOR: Policy (mismo centro y médico) + registro en `auditoria_accesos`.
+          if (this.p) document.title = `${this.p.codigo} · Adhere`
+        },
+        cargar() {
+          this.p = paciente(id) || null
+          if (!this.p) return
+          this.evolucion = evolucionMensual(this.p)
+          this.barreras = barrerasDe(this.p)
+          this.sug = sugerencias(this.p)
+        },
+        observacion(m) {
+          const partes = []
+          if (m.anterior !== null && m.pct !== null && m.pct - m.anterior <= -config.tendenciaPuntos) partes.push(`Baja ${m.anterior - m.pct} puntos respecto al mes anterior`)
+          if (m.anterior !== null && m.pct !== null && m.pct - m.anterior >= config.tendenciaPuntos) partes.push(`Sube ${m.pct - m.anterior} puntos respecto al mes anterior`)
+          if (m.inv === 0) partes.push('Sin unidades en inventario')
+          return partes.join('. ') || '—'
+        },
+        agregar(tipo) {
+          const panel = estadoPanel.get()
+          const registro = tipo === 'notas'
+            ? { texto: this.nuevaNota.trim(), fecha: new Date().toISOString(), autor: config.medico.nombre }
+            : { texto: this.nuevaIntervencion.texto.trim(), fecha: this.nuevaIntervencion.fecha, autor: config.medico.nombre }
+          ;(panel[tipo][this.p.id] ??= []).unshift(registro)
+          if (tipo === 'intervenciones') panel.intervenciones[this.p.id].sort((a, b) => b.fecha.localeCompare(a.fecha))
+          estadoPanel.set({ [tipo]: panel[tipo] })
+          this.nuevaNota = ''; this.nuevaIntervencion.texto = ''
+          this.cargar()
+        },
+        regenerar() {
+          const panel = estadoPanel.get()
+          panel.regenerados[this.p.id] = siguienteCodigo()
+          estadoPanel.set({ regenerados: panel.regenerados })
+          this.cargar(); this.modal = 'codigo'
+        },
+        desactivar() { const panel = estadoPanel.get(); estadoPanel.set({ desactivados: [...panel.desactivados, this.p.id] }); this.cargar(); this.modal = null },
+        reactivar() { const panel = estadoPanel.get(); estadoPanel.set({ desactivados: panel.desactivados.filter((x) => x !== this.p.id) }); this.cargar() },
+        cerrarModal() { this.modal = null },
+      }),
+    })
+  </script>
+</body>
+</html>

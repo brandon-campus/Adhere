@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>Mi perfil · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="perfil" @keydown.escape="hoja = null">
+  <div class="app-tab"><div class="contenido">
+    <header class="app-header">Mi perfil</header>
+
+    <main class="space-y-4 px-5 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0 lg:px-0">
+      <section class="card flex flex-col items-center p-6 text-center">
+        <span class="flex size-16 items-center justify-center rounded-full bg-salud font-display text-2xl font-bold text-navy" aria-hidden="true" x-text="inicial"></span>
+        <h1 class="mt-3 text-xl font-bold" x-text="nombre || 'Sin nombre'"></h1>
+        <p class="codigo-paciente mt-1 text-muted" x-text="paciente.codigo"></p>
+      </section>
+
+      <nav class="card divide-y divide-borde overflow-hidden" aria-label="Opciones del perfil">
+        <template x-for="o in menu" :key="o.id">
+          <button type="button" class="flex min-h-16 w-full items-center gap-3 px-4 text-left font-semibold text-navy hover:bg-fondo" @click="abrir(o.id)">
+            <span class="flex size-9 items-center justify-center rounded-full bg-fondo" x-icon.dyn="o.icono" data-clase="size-5"></span>
+            <span class="flex-1" x-text="o.texto"></span>
+            <span class="text-muted" x-icon="chevron-right"></span>
+          </button>
+        </template>
+      </nav>
+    </main>
+  </div></div>
+
+  <div class="velo" x-show="hoja" x-cloak x-transition.opacity @click="hoja = null"></div>
+
+  <!-- Datos personales -->
+  <template x-if="hoja === 'datos'">
+    <div class="hoja max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="t-datos" x-trap.noscroll="true">
+      <div class="flex items-center justify-between"><h2 id="t-datos" class="text-xl font-bold">Datos personales</h2><button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="hoja = null" aria-label="Cerrar"><span x-icon="x"></span></button></div>
+
+      <div class="mt-4">
+        <label for="nombre" class="campo-label">Tu nombre</label>
+        <span class="campo-ayuda flex items-center gap-1.5"><span x-icon="smartphone" data-clase="size-4"></span>Se guarda solo en este dispositivo.</span>
+        <input id="nombre" class="campo" x-model="nombreTemp" autocomplete="given-name">
+      </div>
+
+      <fieldset class="mt-5">
+        <legend class="campo-label">Tus enfermedades</legend>
+        <div class="space-y-2">
+          <template x-for="e in $datos.enfermedades.filter(e => e.activa)" :key="e.id">
+            <button type="button" class="opcion" :aria-pressed="enfTemp.includes(e.id)" @click="alternarEnf(e.id)">
+              <span x-text="e.nombre"></span>
+              <span class="flex size-7 items-center justify-center rounded-full border-2" :class="enfTemp.includes(e.id) ? 'border-navy bg-navy text-white' : 'border-[#B8C2D0]'">
+                <span x-show="enfTemp.includes(e.id)" x-icon="check" data-clase="size-4 stroke-3"></span>
+              </span>
+            </button>
+          </template>
+        </div>
+      </fieldset>
+
+      <div class="mt-5">
+        <span class="campo-label">Tus medicamentos</span>
+        <ul class="divide-y divide-borde rounded-xl border border-borde">
+          <template x-for="(t, i) in medsTemp" :key="t.id">
+            <li class="flex min-h-14 items-center gap-3 px-4">
+              <span class="flex-1"><span class="font-semibold text-navy" x-text="nombreT(t)"></span> <span class="text-sm text-muted" x-show="t.pendienteRevision">(pendiente de revisión)</span></span>
+              <button type="button" class="btn-texto min-h-11 text-sm text-critico" x-show="medsTemp.length > 1" @click="medsTemp.splice(i, 1)" :aria-label="'Quitar ' + nombreT(t)">Quitar</button>
+            </li>
+          </template>
+        </ul>
+        <div class="mt-2" x-data="{ q: '', abierto: false }">
+          <label for="buscar-med" class="sr-only">Añadir medicamento</label>
+          <div class="relative">
+            <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted" x-icon="plus"></span>
+            <input id="buscar-med" class="campo pl-11" placeholder="Añadir medicamento" x-model="q" @focus="abierto = true" autocomplete="off">
+          </div>
+          <ul x-show="abierto && q" class="mt-2 divide-y divide-borde overflow-hidden rounded-lg border border-borde">
+            <template x-for="f in buscar(q)" :key="f.id">
+              <li><button type="button" class="flex min-h-12 w-full items-center px-4 text-left hover:bg-fondo" @click="anadir(f); q = ''; abierto = false">
+                <span class="font-semibold text-navy" x-text="f.nombre"></span>&nbsp;<span class="text-muted" x-text="f.concentracion"></span>
+              </button></li>
+            </template>
+          </ul>
+        </div>
+        <p class="mt-2 text-sm text-muted">Las horas, los días y el inventario se cambian en la pestaña Tratamiento.</p>
+      </div>
+
+      <div class="mt-6 grid grid-cols-2 gap-3">
+        <button type="button" class="btn-secundario" @click="hoja = null">Cancelar</button>
+        <button type="button" class="btn-primario" @click="guardarDatos" :disabled="!enfTemp.length">Guardar</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Ajustes -->
+  <template x-if="hoja === 'ajustes'">
+    <div class="hoja max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="t-ajustes" x-trap.noscroll="true">
+      <div class="flex items-center justify-between"><h2 id="t-ajustes" class="text-xl font-bold">Ajustes</h2><button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="hoja = null" aria-label="Cerrar"><span x-icon="x"></span></button></div>
+
+      <div class="mt-4 space-y-5">
+        <div>
+          <label for="avisos" class="campo-label">Avisos</label>
+          <select id="avisos" class="campo" x-model="paciente.notificacion" @change="guardarPaciente()">
+            <option value="toma">En cada toma</option><option value="diaria">Una vez al día</option><option value="semanal">Una vez a la semana</option><option value="quincenal">Cada 15 días</option>
+          </select>
+          <a href="/paciente/instalar.html" class="btn-texto text-sm" x-show="permiso !== 'granted'">Activar los avisos en este móvil</a>
+        </div>
+
+        <fieldset>
+          <legend class="campo-label">Idioma</legend>
+          <div class="grid grid-cols-3 gap-2" role="radiogroup">
+            <template x-for="l in [{id:'es',t:'Español'},{id:'ca',t:'Català'},{id:'en',t:'English'}]" :key="l.id">
+              <button type="button" role="radio" class="opcion justify-center px-2" :aria-checked="prefs.idioma === l.id" @click="setPref({ idioma: l.id })" :lang="l.id" x-text="l.t"></button>
+            </template>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="campo-label">Tipo de pantalla</legend>
+          <div class="grid grid-cols-2 gap-2" role="radiogroup">
+            <button type="button" role="radio" class="opcion justify-center" :aria-checked="prefs.vista === 'simple'" @click="setPref({ vista: 'simple', letra: Math.max(prefs.letra, 20) })">Sencilla</button>
+            <button type="button" role="radio" class="opcion justify-center" :aria-checked="prefs.vista === 'completa'" @click="setPref({ vista: 'completa' })">Completa</button>
+          </div>
+        </fieldset>
+
+        <div>
+          <span class="campo-label">Tamaño de letra</span>
+          <div class="flex items-center justify-between rounded-xl border border-borde p-2">
+            <button type="button" class="btn-secundario size-12 px-0" @click="setPref({ letra: prefs.letra - 2 })" :disabled="prefs.letra <= (prefs.vista === 'simple' ? 18 : 14)" aria-label="Reducir letra"><span x-icon="minus"></span></button>
+            <span class="tnum font-semibold text-navy" aria-live="polite"><span x-text="prefs.letra"></span> px</span>
+            <button type="button" class="btn-secundario size-12 px-0" @click="setPref({ letra: prefs.letra + 2 })" :disabled="prefs.letra >= 26" aria-label="Aumentar letra"><span x-icon="plus"></span></button>
+          </div>
+        </div>
+
+        <button type="button" class="btn mt-2 w-full bg-critico-50 text-critico hover:bg-critico/15" @click="hoja = 'salir'"><span x-icon="log-out"></span>Cerrar sesión</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Confirmar cierre de sesión -->
+  <template x-if="hoja === 'salir'">
+    <div class="modal">
+      <div class="card w-full max-w-sm p-5 shadow-flotante" role="alertdialog" aria-modal="true" aria-labelledby="t-salir" aria-describedby="d-salir" x-trap.noscroll="true">
+        <h2 id="t-salir" class="text-xl font-bold">¿Cerrar sesión?</h2>
+        <p id="d-salir" class="mt-2">Se borrarán los datos de este móvil, incluido tu nombre. Podrás volver a entrar con tu código y tu PIN.</p>
+        <div class="mt-5 grid gap-3">
+          <button type="button" class="btn-secundario" @click="hoja = 'ajustes'">Cancelar</button>
+          <button type="button" class="btn bg-critico text-white" @click="salir">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Privacidad y seguridad -->
+  <template x-if="hoja === 'privacidad'">
+    <div class="hoja max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="t-priv" x-trap.noscroll="true">
+      <div class="flex items-center justify-between"><h2 id="t-priv" class="text-xl font-bold">Privacidad y seguridad</h2><button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="hoja = null" aria-label="Cerrar"><span x-icon="x"></span></button></div>
+
+      <details class="group mt-4 rounded-xl border border-borde">
+        <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold text-navy">
+          <span class="flex-1">Aviso legal aceptado</span><span class="transition group-open:rotate-180" x-icon="chevron-down"></span>
+        </summary>
+        <div class="border-t border-borde px-4 py-3">
+          <p class="text-sm text-muted">Versión <span x-text="paciente.consentimiento?.version"></span> · aceptado el <span x-text="fechaConsentimiento"></span></p>
+          <template x-for="b in $datos.avisoLegal" :key="b.titulo">
+            <div class="mt-3"><h3 class="font-sans font-bold text-navy" x-text="b.titulo"></h3><p x-text="b.texto"></p></div>
+          </template>
+        </div>
+      </details>
+
+      <div class="mt-4 rounded-xl border border-borde p-4">
+        <h3 class="font-sans font-bold text-navy">Eliminar mis datos</h3>
+        <template x-if="!paciente.eliminacionSolicitada">
+          <div>
+            <p class="mt-1">Se enviará una solicitud al equipo de Adhere para borrar tus datos del servidor.</p>
+            <button type="button" class="btn mt-3 w-full border border-critico text-critico" x-show="!confirmarBorrado" @click="confirmarBorrado = true">Solicitar eliminación</button>
+            <div x-show="confirmarBorrado" class="mt-3 grid gap-2">
+              <p class="font-semibold">¿Seguro? Tu profesional sanitario dejará de ver tus registros.</p>
+              <button type="button" class="btn bg-critico text-white" @click="solicitarBorrado">Sí, solicitar eliminación</button>
+              <button type="button" class="btn-secundario" @click="confirmarBorrado = false">Cancelar</button>
+            </div>
+          </div>
+        </template>
+        <p x-show="paciente.eliminacionSolicitada" class="mt-1 font-medium text-ok">Solicitud enviada el <span x-text="new Date(paciente.eliminacionSolicitada).toLocaleDateString('es-ES')"></span>.</p>
+      </div>
+    </div>
+  </template>
+
+  <!-- Ayuda y soporte -->
+  <template x-if="hoja === 'ayuda'">
+    <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="t-ayuda" x-trap.noscroll="true">
+      <div class="flex items-center justify-between"><h2 id="t-ayuda" class="text-xl font-bold">Ayuda y soporte</h2><button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="hoja = null" aria-label="Cerrar"><span x-icon="x"></span></button></div>
+      <a :href="$datos.config.videoTutorial" target="_blank" rel="noopener" x-show="$datos.config.videoTutorial" class="mt-4 flex min-h-16 items-center gap-3 rounded-xl border border-borde px-4 hover:bg-fondo">
+        <span class="flex size-10 items-center justify-center rounded-full bg-navy-50 text-navy" x-icon="video"></span>
+        <span class="flex-1"><span class="block font-semibold text-navy">¿Cómo se usa Adhere?</span><span class="text-sm text-muted">Ver vídeo tutorial</span></span>
+      </a>
+      <a :href="'mailto:' + $datos.config.emailSoporte" class="mt-3 flex min-h-16 items-center gap-3 rounded-xl border border-borde px-4 hover:bg-fondo">
+        <span class="flex size-10 items-center justify-center rounded-full bg-navy-50 text-navy" x-icon="mail"></span>
+        <span class="flex-1"><span class="block font-semibold text-navy">Escríbenos</span><span class="text-sm text-muted" x-text="$datos.config.emailSoporte"></span></span>
+      </a>
+    </div>
+  </template>
+
+  <nav-paciente activa="perfil"></nav-paciente>
+
+  <script type="module">
+    import { iniciar, almacen, datos, fmt, nombreTratamiento, nuevoTratamiento, requierePaciente } from '/src/app.js'
+    requierePaciente()
+    iniciar({
+      perfil: () => ({
+        paciente: almacen.paciente(),
+        prefs: almacen.prefs(),
+        nombre: fmt.nombre(almacen.nombre()),
+        hoja: null,
+        nombreTemp: '', enfTemp: [], medsTemp: [],
+        confirmarBorrado: false,
+        permiso: 'Notification' in window ? Notification.permission : 'denied',
+        menu: [
+          { id: 'datos', texto: 'Datos personales', icono: 'user-round' },
+          { id: 'ajustes', texto: 'Ajustes', icono: 'settings' },
+          { id: 'privacidad', texto: 'Privacidad y seguridad', icono: 'shield' },
+          { id: 'ayuda', texto: 'Ayuda y soporte', icono: 'circle-help' },
+        ],
+        get inicial() { return (this.nombre || 'A').charAt(0).toUpperCase() },
+        get fechaConsentimiento() { const c = this.paciente.consentimiento; return c ? new Date(c.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '' },
+        nombreT: nombreTratamiento,
+        abrir(id) {
+          if (id === 'datos') { this.nombreTemp = this.nombre; this.enfTemp = [...this.paciente.enfermedades]; this.medsTemp = JSON.parse(JSON.stringify(this.paciente.tratamientos)) }
+          this.confirmarBorrado = false
+          this.hoja = id
+        },
+        alternarEnf(id) { this.enfTemp = this.enfTemp.includes(id) ? this.enfTemp.filter((x) => x !== id) : [...this.enfTemp, id] },
+        buscar(q) {
+          const n = q.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+          return datos.farmacos.filter((f) => !this.medsTemp.some((t) => t.farmacoId === f.id) && f.nombre.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').includes(n))
+        },
+        anadir(f) { this.medsTemp.push({ ...nuevoTratamiento(f.id), unidad: f.unidades[0] }) },
+        guardarDatos() {
+          almacen.setNombre(this.nombreTemp) // DISPOSITIVO
+          this.nombre = fmt.nombre(this.nombreTemp)
+          this.paciente.enfermedades = this.enfTemp
+          this.paciente.tratamientos = this.medsTemp
+          this.guardarPaciente()
+          this.hoja = null
+        },
+        guardarPaciente() { almacen.setPaciente(this.paciente) }, // SERVIDOR
+        setPref(p) { almacen.setPrefs(p); this.prefs = almacen.prefs() },
+        solicitarBorrado() { this.paciente.eliminacionSolicitada = new Date().toISOString(); this.guardarPaciente() }, // SERVIDOR: `solicitudes_eliminacion`
+        salir() { almacen.reiniciar(); location.replace('/paciente/bienvenida.html') },
+      }),
+    })
+  </script>
+</body>
+</html>

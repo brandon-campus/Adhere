@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>Tu perfil · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="registroPerfil">
+  <main class="app-shell px-6 pt-6 pb-8">
+    <div class="grid grid-cols-2 gap-2" aria-hidden="true">
+      <span class="h-1.5 rounded-full bg-navy"></span><span class="h-1.5 rounded-full bg-borde"></span>
+    </div>
+    <h1 class="mt-5 text-2xl font-bold">Tu perfil</h1>
+    <p class="text-muted">Paso 1 de 2</p>
+
+    <form class="mt-6 space-y-6" @submit.prevent="continuar" novalidate>
+      <!-- Código del paciente -->
+      <div>
+        <label for="codigo" class="campo-label">Código del paciente <span class="text-critico" aria-hidden="true">*</span></label>
+        <span id="codigo-ayuda" class="campo-ayuda">Te lo entrega tu profesional sanitario. Ejemplo: PAC-TGN-001</span>
+        <div class="relative">
+          <input id="codigo" class="campo codigo-paciente pr-12" x-model="codigo" @input="codigo = codigo.toUpperCase(); errorCodigo = ''; validado = false"
+                 @blur="validarCodigo()" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"
+                 aria-describedby="codigo-ayuda codigo-error" :aria-invalid="!!errorCodigo">
+          <span x-show="validado" class="absolute inset-y-0 right-4 flex items-center text-ok" x-icon="circle-check" aria-label="Código válido"></span>
+        </div>
+        <p id="codigo-error" class="campo-error" x-show="errorCodigo" x-text="errorCodigo" role="alert"></p>
+      </div>
+
+      <!-- Nombre: solo en el dispositivo -->
+      <div>
+        <label for="nombre" class="campo-label">Tu nombre <span class="font-normal text-muted">(opcional)</span></label>
+        <span id="nombre-ayuda" class="campo-ayuda flex items-center gap-1.5"><span x-icon="smartphone" data-clase="size-4"></span>Se guarda solo en este dispositivo.</span>
+        <input id="nombre" class="campo" x-model="nombre" autocomplete="given-name" placeholder="Ejemplo: María" aria-describedby="nombre-ayuda">
+      </div>
+
+      <!-- Teléfono: solo si la configuración lo habilita [A CONFIRMAR] -->
+      <div x-show="$datos.config.telefonoHabilitado">
+        <label for="telefono" class="campo-label">Teléfono <span class="font-normal text-muted">(opcional)</span></label>
+        <input id="telefono" class="campo tnum" x-model="telefono" type="tel" autocomplete="tel" placeholder="+34">
+      </div>
+
+      <!-- PIN de recuperación [A CONFIRMAR mecanismo] -->
+      <fieldset>
+        <legend class="campo-label">PIN de 4 números <span class="text-critico" aria-hidden="true">*</span></legend>
+        <span id="pin-ayuda" class="campo-ayuda">Lo necesitarás junto a tu código si cambias de móvil.</span>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="pin" class="sr-only">PIN</label>
+            <input id="pin" class="campo tnum text-center text-xl tracking-[0.5em]" x-model="pin" @input="pin = pin.replace(/\D/g,'').slice(0,4); errorPin=''"
+                   type="password" inputmode="numeric" autocomplete="new-password" maxlength="4" placeholder="PIN" aria-describedby="pin-ayuda">
+          </div>
+          <div>
+            <label for="pin2" class="sr-only">Repite el PIN</label>
+            <input id="pin2" class="campo tnum text-center text-xl tracking-[0.5em]" x-model="pin2" @input="pin2 = pin2.replace(/\D/g,'').slice(0,4); errorPin=''"
+                   type="password" inputmode="numeric" autocomplete="new-password" maxlength="4" placeholder="Repetir">
+          </div>
+        </div>
+        <p class="campo-error" x-show="errorPin" x-text="errorPin" role="alert"></p>
+      </fieldset>
+
+      <!-- Enfermedades -->
+      <fieldset>
+        <legend class="campo-label">Tus enfermedades <span class="text-critico" aria-hidden="true">*</span></legend>
+        <span class="campo-ayuda">Selecciona al menos una.</span>
+        <div class="space-y-2">
+          <template x-for="e in $datos.enfermedades.filter(e => e.activa)" :key="e.id">
+            <button type="button" class="opcion" :aria-pressed="enfermedades.includes(e.id)" @click="alternar(e.id)">
+              <span x-text="e.nombre"></span>
+              <span class="flex size-7 items-center justify-center rounded-full border-2"
+                    :class="enfermedades.includes(e.id) ? 'border-navy bg-navy text-white' : 'border-[#B8C2D0]'"
+                    x-icon.dyn="enfermedades.includes(e.id) ? 'check' : ''" data-clase="size-4 stroke-3"></span>
+            </button>
+          </template>
+        </div>
+        <p class="campo-error" x-show="errorEnfermedades" x-text="errorEnfermedades" role="alert"></p>
+      </fieldset>
+
+      <button type="submit" class="btn-primario w-full">Continuar<span x-icon="arrow-right"></span></button>
+    </form>
+  </main>
+  <script type="module">
+    import { iniciar, almacen, datos } from '/src/app.js'
+    iniciar({
+      registroPerfil: () => {
+        const b = almacen.borrador()
+        if (!b.consentimiento) location.replace('/paciente/aviso-legal.html')
+        return {
+          codigo: b.codigo || '',
+          nombre: almacen.nombre(),
+          telefono: b.telefono || '',
+          pin: '', pin2: '',
+          enfermedades: b.enfermedades || [],
+          errorCodigo: '', errorPin: '', errorEnfermedades: '',
+          validado: false,
+          validarCodigo() {
+            // SERVIDOR: POST /api/paciente/codigo/validar (con rate limiting).
+            const c = this.codigo.trim()
+            if (!c) return (this.errorCodigo = 'Escribe el código que te dio tu profesional sanitario.'), false
+            if (!/^PAC-[A-Z]{3}-\d{3}$/.test(c)) return (this.errorCodigo = 'El código tiene este formato: PAC-TGN-001.'), false
+            const info = datos.codigos[c]
+            if (!info) return (this.errorCodigo = 'Este código no existe. Revísalo o pide uno nuevo a tu profesional sanitario.'), false
+            if (info.estado === 'vinculado') return (this.errorCodigo = 'Este código ya está en uso en otro móvil. Usa “Iniciar sesión” con tu PIN o pide un código nuevo.'), false
+            if (info.estado === 'inactivo') return (this.errorCodigo = 'Este código está desactivado. Consulta con tu profesional sanitario.'), false
+            this.validado = true
+            if (info.precarga && !this.enfermedades.length) { this.enfermedades = [...info.precarga.enfermedades]; this.errorEnfermedades = "" }
+            return true
+          },
+          alternar(id) {
+            this.errorEnfermedades = ''
+            this.enfermedades = this.enfermedades.includes(id) ? this.enfermedades.filter((x) => x !== id) : [...this.enfermedades, id]
+          },
+          continuar() {
+            let ok = this.validarCodigo()
+            if (this.pin.length !== 4) { this.errorPin = 'El PIN debe tener 4 números.'; ok = false }
+            else if (this.pin !== this.pin2) { this.errorPin = 'Los dos PIN no coinciden.'; ok = false }
+            if (!this.enfermedades.length) { this.errorEnfermedades = 'Selecciona al menos una enfermedad.'; ok = false }
+            if (!ok) return document.querySelector('[aria-invalid="true"], .campo-error:not([style*="none"])')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            almacen.setNombre(this.nombre) // DISPOSITIVO
+            almacen.setBorrador({ codigo: this.codigo.trim(), telefono: this.telefono, pinDefinido: true, enfermedades: this.enfermedades, precarga: datos.codigos[this.codigo.trim()].precarga })
+            location.href = '/paciente/registro-configuracion.html'
+          },
+        }
+      },
+    })
+  </script>
+</body>
+</html>

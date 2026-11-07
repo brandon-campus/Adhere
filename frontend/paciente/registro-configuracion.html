@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>Configuración · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="registroConfig">
+  <main class="app-shell px-6 pt-6 pb-8">
+    <div class="grid grid-cols-2 gap-2" aria-hidden="true">
+      <span class="h-1.5 rounded-full bg-navy"></span><span class="h-1.5 rounded-full bg-navy"></span>
+    </div>
+    <h1 class="mt-5 text-2xl font-bold">Configuración</h1>
+    <p class="text-muted">Paso 2 de 2</p>
+
+    <form class="mt-6 space-y-8" @submit.prevent="finalizar" novalidate>
+      <!-- Tipo de interfaz -->
+      <fieldset>
+        <legend class="campo-label">Tipo de pantalla <span class="text-critico" aria-hidden="true">*</span></legend>
+        <span class="campo-ayuda">Puedes cambiarlo después en Ajustes.</span>
+        <div class="grid grid-cols-2 gap-3" role="radiogroup">
+          <button type="button" role="radio" :aria-checked="vista === 'simple'" @click="elegirVista('simple')"
+                  class="opcion flex-col items-start justify-start gap-1 py-4">
+            <span x-icon="square" class="text-navy"></span>
+            <span class="text-base">Sencilla</span>
+            <span class="text-sm font-normal text-muted">Letra grande y solo lo esencial.</span>
+          </button>
+          <button type="button" role="radio" :aria-checked="vista === 'completa'" @click="elegirVista('completa')"
+                  class="opcion flex-col items-start justify-start gap-1 py-4">
+            <span x-icon="layout-grid" class="text-navy"></span>
+            <span class="text-base">Completa</span>
+            <span class="text-sm font-normal text-muted">Incluye gráficos, inventario y toda la información.</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <!-- Tamaño de letra con vista previa -->
+      <fieldset>
+        <legend class="campo-label">Tamaño de letra</legend>
+        <div class="card p-4">
+          <div class="flex items-center justify-between gap-3">
+            <button type="button" class="btn-secundario size-12 px-0" @click="cambiarLetra(-2)" :disabled="letra <= minLetra" aria-label="Reducir letra"><span x-icon="minus"></span></button>
+            <span class="tnum font-semibold text-navy" aria-live="polite"><span x-text="letra"></span> px</span>
+            <button type="button" class="btn-secundario size-12 px-0" @click="cambiarLetra(2)" :disabled="letra >= 26" aria-label="Aumentar letra"><span x-icon="plus"></span></button>
+          </div>
+          <p class="mt-4 rounded-lg bg-fondo p-3 text-texto">Ejemplo: tomar 1 comprimido de Enalapril a las 08:00.</p>
+        </div>
+      </fieldset>
+
+      <!-- Notificaciones [A CONFIRMAR significado de cada tipo] -->
+      <fieldset>
+        <legend class="campo-label">Avisos</legend>
+        <div class="space-y-2" role="radiogroup">
+          <template x-for="o in opcionesAviso" :key="o.id">
+            <button type="button" role="radio" class="opcion" :aria-checked="notificacion === o.id" @click="notificacion = o.id">
+              <span><span class="block" x-text="o.titulo"></span><span class="block text-sm font-normal text-muted" x-text="o.detalle"></span></span>
+              <span class="flex size-6 shrink-0 items-center justify-center rounded-full border-2" :class="notificacion === o.id ? 'border-navy' : 'border-[#B8C2D0]'">
+                <span class="size-3 rounded-full bg-navy" x-show="notificacion === o.id"></span>
+              </span>
+            </button>
+          </template>
+        </div>
+      </fieldset>
+
+      <!-- Medicamentos -->
+      <fieldset>
+        <legend class="campo-label">Tus medicamentos <span class="text-critico" aria-hidden="true">*</span></legend>
+        <span class="campo-ayuda">Añade al menos uno.</span>
+
+        <div class="space-y-4">
+          <template x-for="(t, i) in tratamientos" :key="t.id">
+            <div class="card p-4">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold tracking-wide text-muted uppercase">Medicamento <span x-text="i + 1"></span></span>
+                <button type="button" x-show="tratamientos.length > 1" class="btn-texto min-h-10 text-critico" @click="tratamientos.splice(i, 1)">
+                  <span x-icon="trash-2" data-clase="size-4"></span>Quitar
+                </button>
+              </div>
+
+              <!-- Buscador en la biblioteca -->
+              <div class="mt-3" x-show="!t.farmacoId && !t.pendienteRevision" x-data="{ q: '', abierto: false }">
+                <label :for="'buscar-' + t.id" class="sr-only">Buscar medicamento</label>
+                <div class="relative">
+                  <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted" x-icon="search"></span>
+                  <input :id="'buscar-' + t.id" class="campo pl-11" placeholder="Buscar por nombre" x-model="q" @focus="abierto = true" autocomplete="off" role="combobox" :aria-expanded="abierto">
+                </div>
+                <ul x-show="abierto" class="mt-2 divide-y divide-borde overflow-hidden rounded-lg border border-borde bg-white" role="listbox">
+                  <template x-for="f in buscar(q)" :key="f.id">
+                    <li><button type="button" role="option" class="flex min-h-12 w-full items-center justify-between px-4 text-left hover:bg-fondo" @click="t.farmacoId = f.id; t.unidad = f.unidades[0]">
+                      <span><span class="font-semibold text-navy" x-text="f.nombre"></span> <span class="text-muted" x-text="f.concentracion"></span></span>
+                      <span x-icon="plus" class="text-muted"></span>
+                    </button></li>
+                  </template>
+                  <li x-show="!buscar(q).length" class="px-4 py-3 text-muted">No hay resultados para “<span x-text="q"></span>”.</li>
+                </ul>
+                <button type="button" class="btn-texto mt-1 text-sm" @click="t.pendienteRevision = true; t.nombreLibre = q">No encuentro mi medicamento</button>
+              </div>
+
+              <!-- Medicamento elegido -->
+              <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-navy-50 px-4 py-3" x-show="t.farmacoId">
+                <span><span class="font-bold text-navy" x-text="nombre(t)"></span> <span class="text-muted" x-text="concentracion(t)"></span></span>
+                <button type="button" class="btn-texto min-h-10 text-sm" @click="t.farmacoId = null">Cambiar</button>
+              </div>
+
+              <!-- No encontrado: queda pendiente de revisión [A CONFIRMAR] -->
+              <div class="mt-3" x-show="t.pendienteRevision">
+                <label :for="'libre-' + t.id" class="campo-label">Nombre del medicamento</label>
+                <input :id="'libre-' + t.id" class="campo" x-model="t.nombreLibre" placeholder="Como aparece en la caja">
+                <p class="mt-2 flex gap-2 text-sm text-muted"><span x-icon="info" data-clase="size-4 shrink-0 mt-0.5"></span>Tu profesional sanitario lo revisará y añadirá su información.</p>
+                <button type="button" class="btn-texto text-sm" @click="t.pendienteRevision = false; t.nombreLibre = ''">Volver a buscar</button>
+              </div>
+
+              <div x-show="t.farmacoId || t.pendienteRevision" class="mt-4 space-y-4">
+                <!-- Cantidad por toma -->
+                <div class="grid grid-cols-[6rem_1fr] gap-3">
+                  <div>
+                    <label :for="'cant-' + t.id" class="campo-label text-sm">Cantidad</label>
+                    <input :id="'cant-' + t.id" class="campo tnum" type="number" min="0.5" step="0.5" inputmode="decimal" x-model.number="t.cantidad">
+                  </div>
+                  <div>
+                    <label :for="'uni-' + t.id" class="campo-label text-sm">Por toma</label>
+                    <select :id="'uni-' + t.id" class="campo" x-model="t.unidad">
+                      <template x-for="u in $datos.unidades" :key="u.id"><option :value="u.id" x-text="u.plural" :selected="u.id === t.unidad"></option></template>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Horas -->
+                <div>
+                  <span class="campo-label text-sm">Horas</span>
+                  <div class="space-y-2">
+                    <template x-for="(h, hi) in t.horas" :key="hi">
+                      <div class="flex gap-2">
+                        <input type="time" class="campo tnum" x-model="t.horas[hi]" :aria-label="'Hora ' + (hi + 1)">
+                        <button type="button" x-show="t.horas.length > 1" class="btn-secundario size-12 shrink-0 px-0" @click="t.horas.splice(hi, 1)" aria-label="Quitar hora"><span x-icon="x"></span></button>
+                      </div>
+                    </template>
+                  </div>
+                  <button type="button" class="btn-texto text-sm" @click="t.horas.push('20:00')"><span x-icon="plus" data-clase="size-4"></span>Añadir hora</button>
+                </div>
+
+                <!-- Días -->
+                <div>
+                  <span class="campo-label text-sm" :id="'dias-' + t.id">Días</span>
+                  <div class="flex justify-between gap-1" role="group" :aria-labelledby="'dias-' + t.id">
+                    <template x-for="d in DIAS" :key="d.n">
+                      <button type="button" class="flex aspect-square max-w-12 flex-1 items-center justify-center rounded-full border-2 font-bold"
+                              :class="t.dias.includes(d.n) ? 'border-navy bg-navy text-white' : 'border-borde bg-white text-muted'"
+                              :aria-pressed="t.dias.includes(d.n)" :aria-label="d.largo" @click="alternarDia(t, d.n)" x-text="d.corto"></button>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- Duración -->
+                <div>
+                  <span class="campo-label text-sm">Duración</span>
+                  <div class="grid grid-cols-[6rem_1fr] gap-3">
+                    <input class="campo tnum" type="number" min="1" inputmode="numeric" x-model.number="t.duracion.valor" :disabled="t.duracion.unidad === 'indefinido'" aria-label="Cantidad de duración" :placeholder="t.duracion.unidad === 'indefinido' ? '—' : '7'">
+                    <select class="campo" x-model="t.duracion.unidad" aria-label="Unidad de duración">
+                      <option value="indefinido">Sin fecha de fin</option><option value="dias">Días</option><option value="semanas">Semanas</option><option value="meses">Meses</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <button type="button" class="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B8C2D0] font-semibold text-navy hover:bg-white" @click="tratamientos.push(nuevo())">
+          <span x-icon="plus"></span>Añadir medicamento
+        </button>
+        <p class="campo-error" x-show="errorMeds" x-text="errorMeds" role="alert"></p>
+      </fieldset>
+
+      <div class="grid grid-cols-[auto_1fr] gap-3 pt-2">
+        <a href="/paciente/registro-perfil.html" class="btn-secundario"><span x-icon="arrow-left"></span>Atrás</a>
+        <button type="submit" class="btn-primario">Finalizar registro</button>
+      </div>
+    </form>
+  </main>
+  <script type="module">
+    import { iniciar, almacen, datos, farmaco, nombreTratamiento, nuevoTratamiento, DIAS, generarHistorialDemo } from '/src/app.js'
+    iniciar({
+      registroConfig: () => {
+        const b = almacen.borrador()
+        if (!b.codigo) location.replace('/paciente/registro-perfil.html')
+        const precargados = (b.precarga?.farmacos || []).map((id) => ({ ...nuevoTratamiento(id), unidad: farmaco(id).unidades[0] }))
+        const prefs = almacen.prefs()
+        return {
+          DIAS,
+          vista: b.vista || prefs.vista,
+          letra: prefs.letra,
+          notificacion: b.notificacion || 'toma',
+          tratamientos: b.tratamientos || (precargados.length ? precargados : [nuevoTratamiento()]),
+          errorMeds: '',
+          opcionesAviso: [
+            { id: 'toma', titulo: 'En cada toma', detalle: 'Un aviso a la hora de cada medicamento.' },
+            { id: 'diaria', titulo: 'Una vez al día', detalle: 'Un recordatorio con las tomas del día.' },
+            { id: 'semanal', titulo: 'Una vez a la semana', detalle: 'Un recordatorio semanal.' },
+            { id: 'quincenal', titulo: 'Cada 15 días', detalle: 'Un recordatorio cada dos semanas.' },
+          ],
+          get minLetra() { return this.vista === 'simple' ? 18 : 14 },
+          init() { this.$watch('tratamientos', (v) => almacen.setBorrador({ tratamientos: v })) },
+          elegirVista(v) {
+            this.vista = v
+            if (v === 'simple' && this.letra < 20) this.letra = 20
+            if (v === 'completa' && this.letra === 20) this.letra = 16
+            almacen.setPrefs({ vista: v, letra: this.letra })
+          },
+          cambiarLetra(d) {
+            this.letra = Math.min(26, Math.max(this.minLetra, this.letra + d))
+            almacen.setPrefs({ letra: this.letra }) // vista previa en vivo: cambia toda la pantalla
+          },
+          nuevo: () => nuevoTratamiento(),
+          nombre: nombreTratamiento,
+          concentracion: (t) => farmaco(t.farmacoId)?.concentracion || '',
+          buscar(q) {
+            const n = q.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+            const yaElegidos = this.tratamientos.map((t) => t.farmacoId)
+            return datos.farmacos
+              .filter((f) => !yaElegidos.includes(f.id))
+              .filter((f) => !n || (f.nombre + ' ' + f.principio).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').includes(n))
+              .sort((a, b) => Number(b.enfermedades.some((e) => (almacen.borrador().enfermedades || []).includes(e))) - Number(a.enfermedades.some((e) => (almacen.borrador().enfermedades || []).includes(e))))
+          },
+          alternarDia(t, n) {
+            t.dias = t.dias.includes(n) ? (t.dias.length > 1 ? t.dias.filter((x) => x !== n) : t.dias) : [...t.dias, n].sort()
+          },
+          finalizar() {
+            const validos = this.tratamientos.filter((t) => t.farmacoId || (t.pendienteRevision && t.nombreLibre.trim()))
+            if (!validos.length) return (this.errorMeds = 'Añade al menos un medicamento.')
+            if (validos.some((t) => !t.cantidad || !t.horas.length)) return (this.errorMeds = 'Revisa la cantidad y las horas de cada medicamento.')
+            // SERVIDOR: POST /api/paciente/registro → vincula el código al dispositivo y crea tratamientos + pautas.
+            const paciente = { codigo: b.codigo, enfermedades: b.enfermedades, tratamientos: validos, notificacion: this.notificacion, consentimiento: b.consentimiento, telefono: b.telefono || null }
+            paciente.alta = generarHistorialDemo(paciente)
+            almacen.setPaciente(paciente)
+            almacen.setPrefs({ vista: this.vista, letra: this.letra })
+            localStorage.removeItem('adhere.borrador')
+            location.href = '/paciente/instalar.html'
+          },
+        }
+      },
+    })
+  </script>
+</body>
+</html>

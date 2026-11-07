@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <title>Alertas críticas · Adhere</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="alertasPagina" class="text-[15px]">
+  <sidebar-clinico activa="alertas"></sidebar-clinico>
+
+  <div class="panel">
+    <main class="panel-contenido max-w-5xl">
+      <h1 class="text-3xl font-bold tracking-tight">Alertas críticas</h1>
+      <p class="mt-1 text-muted"><span class="tnum" x-text="pendientes.length"></span> sin revisar</p>
+
+      <div class="mt-6 flex flex-wrap gap-2" role="radiogroup" aria-label="Filtrar por tipo">
+        <template x-for="f in filtros" :key="f.id">
+          <button type="button" role="radio" :aria-checked="tipo === f.id" @click="tipo = f.id"
+                  class="flex h-9 items-center gap-2 rounded-full border px-4 text-sm font-semibold"
+                  :class="tipo === f.id ? 'border-navy bg-navy text-white' : 'border-borde bg-white text-navy hover:bg-fondo'">
+            <span x-text="f.texto"></span><span class="tnum text-xs opacity-70" x-text="contar(f.id)"></span>
+          </button>
+        </template>
+        <label class="ml-auto flex items-center gap-2 text-sm text-muted">
+          <input type="checkbox" class="size-4 accent-navy" x-model="verRevisadas">Mostrar revisadas
+        </label>
+      </div>
+
+      <ul class="mt-4 space-y-3">
+        <template x-for="a in visibles" :key="a.id">
+          <li class="card flex items-center gap-4 p-4" :class="a.revisada && 'opacity-60'">
+            <span class="flex size-11 shrink-0 items-center justify-center rounded-lg" :class="TIPOS[a.tipo].color" x-icon.dyn="TIPOS[a.tipo].icono"></span>
+            <div class="min-w-0 flex-1">
+              <p class="flex items-center gap-2">
+                <a :href="'/clinico/paciente.html?id=' + a.paciente.id" class="codigo-paciente text-navy hover:underline" x-text="a.paciente.codigo"></a>
+                <span class="text-sm font-semibold text-muted" x-text="TIPOS[a.tipo].texto"></span>
+              </p>
+              <p class="mt-0.5" x-text="a.detalle"></p>
+              <p class="mt-0.5 text-xs text-muted" x-show="a.revisada" x-text="'Revisada el ' + $fmtC.fecha(a.revisada)"></p>
+            </div>
+            <a :href="'/clinico/paciente.html?id=' + a.paciente.id" class="btn-secundario min-h-10 text-sm">Ver ficha</a>
+            <button type="button" class="btn-secundario min-h-10 text-sm" x-show="!a.revisada" @click="revisar(a)"><span x-icon="check" data-clase="size-4"></span>Marcar revisada</button>
+          </li>
+        </template>
+      </ul>
+      <p class="card mt-4 p-8 text-center text-muted" x-show="!visibles.length">No hay alertas pendientes.</p>
+      <p class="mt-4 text-sm text-muted">Se generan automáticamente: adherencia crítica, <span x-text="cfg.diasSinRegistroAlerta"></span> o más días sin registrar tomas y medicación agotada.</p>
+    </main>
+  </div>
+
+  <script type="module">
+    import { iniciar } from '/src/app.js'
+    import { alertas, TIPOS_ALERTA, estadoPanel, fmtC, config, nuevoPaciente } from '/src/clinico.js'
+    import Alpine from 'alpinejs'
+    Alpine.magic('fmtC', () => fmtC)
+    iniciar({
+      nuevoPaciente,
+      alertasPagina: () => ({
+        TIPOS: TIPOS_ALERTA, cfg: config,
+        lista: alertas(),
+        tipo: '', verRevisadas: false,
+        filtros: [{ id: '', texto: 'Todas' }, ...Object.entries(TIPOS_ALERTA).map(([id, t]) => ({ id, texto: t.texto }))],
+        get pendientes() { return this.lista.filter((a) => !a.revisada) },
+        get visibles() { return this.lista.filter((a) => (!this.tipo || a.tipo === this.tipo) && (this.verRevisadas || !a.revisada)) },
+        contar(id) { return this.pendientes.filter((a) => !id || a.tipo === id).length },
+        revisar(a) {
+          const panel = estadoPanel.get()
+          estadoPanel.set({ alertasRevisadas: { ...panel.alertasRevisadas, [a.id]: new Date().toISOString() } })
+          this.lista = alertas()
+        },
+      }),
+    })
+  </script>
+</body>
+</html>

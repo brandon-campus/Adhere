@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es" data-vista="completa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14284B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono.svg">
+  <title>Inicio · Adhere</title>
+  <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');document.documentElement.style.fontSize=(p.letra||16)+'px';document.documentElement.dataset.vista=p.vista||'completa'}catch(e){}</script>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body x-data="inicio" @keydown.escape="cerrar()">
+  <div class="app-tab"><div class="contenido">
+    <header class="app-header">Inicio</header>
+
+    <!-- Escritorio: dos columnas; la adherencia ocupa la columna derecha. -->
+    <main class="space-y-5 px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-8 lg:gap-y-5 lg:space-y-0 lg:px-0 lg:[&>*]:col-start-1">
+      <!-- Saludo (el nombre solo existe en este dispositivo) -->
+      <section class="flex items-center gap-3">
+        <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-salud font-display text-xl font-bold text-navy" aria-hidden="true" x-text="inicial"></span>
+        <div>
+          <h1 class="text-xl font-bold" x-text="nombre ? `¡Hola, ${nombre}!` : '¡Hola!'"></h1>
+          <p class="text-muted" x-text="$fmt.fechaLarga()"></p>
+        </div>
+      </section>
+
+      <!-- Aviso discreto si faltan instalación o permiso de avisos -->
+      <div x-show="mostrarAvisoInstalar" x-cloak class="flex items-start gap-3 rounded-card border border-borde bg-white p-3 pl-4">
+        <span class="mt-0.5 text-navy" x-icon="bell-off"></span>
+        <p class="flex-1">Los avisos están desactivados. <a href="/paciente/instalar.html" class="font-semibold text-navy underline underline-offset-4">Activarlos</a></p>
+        <button type="button" class="-m-1 flex size-10 items-center justify-center rounded-full text-muted hover:bg-fondo" @click="descartarAvisoInstalar" aria-label="Cerrar aviso"><span x-icon="x"></span></button>
+      </div>
+
+      <!-- Aviso de inventario bajo -->
+      <template x-for="t in inventarioBajo" :key="t.id">
+        <a href="/paciente/tratamiento.html" class="flex items-start gap-3 rounded-card border border-mejorable/40 bg-mejorable-50 p-3 pl-4">
+          <span class="mt-0.5 text-[#A15C00]" x-icon="package"></span>
+          <p class="flex-1"><strong x-text="nombreT(t)"></strong>: te quedan para <strong x-text="diasInv(t)"></strong> <span x-text="diasInv(t) === 1 ? 'día' : 'días'"></span>.</p>
+          <span class="text-muted" x-icon="chevron-right"></span>
+        </a>
+      </template>
+
+      <!-- Acción principal -->
+      <button type="button" class="btn-primario min-h-16 w-full text-lg shadow-card lg:min-h-18" @click="registrarDesdeBoton">
+        <span x-icon="pill" data-clase="size-6"></span>Registrar toma
+      </button>
+
+      <!-- Adherencia del mes: anillo (completa) / texto (sencilla) -->
+      <section class="card p-5 lg:sticky lg:top-10 lg:col-start-2! lg:row-span-6 lg:row-start-1" aria-labelledby="titulo-adherencia">
+        <h2 id="titulo-adherencia" class="sr-only">Tu adherencia este mes</h2>
+        <template x-if="adh.pct === null">
+          <p class="text-muted">Todavía no hay tomas registradas este mes.</p>
+        </template>
+        <template x-if="adh.pct !== null">
+          <div>
+            <div class="solo-completa flex flex-col items-center">
+              <div class="relative size-40">
+                <svg viewBox="0 0 120 120" class="size-40 -rotate-90" aria-hidden="true">
+                  <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF2" stroke-width="12"/>
+                  <circle cx="60" cy="60" r="52" fill="none" stroke="#4FA82B" stroke-width="12" stroke-linecap="round"
+                          :stroke-dasharray="`${(adh.pct / 100) * 326.7} 326.7`"/>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="tnum font-display text-4xl font-bold text-navy" x-text="adh.pct + '%'"></span>
+                  <span class="text-sm text-muted">este mes</span>
+                </div>
+              </div>
+              <p class="mt-3 text-center text-muted">Has tomado <span class="tnum font-semibold text-texto" x-text="adh.tomadas"></span> de <span class="tnum font-semibold text-texto" x-text="adh.programadas"></span> tomas.</p>
+              <a href="/paciente/adherencia.html" class="btn-texto mt-1">Ver gráfico mensual<span x-icon="chevron-right" data-clase="size-4"></span></a>
+            </div>
+            <p class="solo-simple text-lg">Este mes has tomado <strong class="tnum" x-text="adh.tomadas"></strong> de <strong class="tnum" x-text="adh.programadas"></strong> tomas.</p>
+          </div>
+        </template>
+      </section>
+
+      <!-- Próximas tomas -->
+      <section aria-labelledby="titulo-proximas">
+        <h2 id="titulo-proximas" class="mb-2 text-lg font-bold">Próximas tomas</h2>
+        <ul class="space-y-2" x-show="pendientes.length">
+          <template x-for="t in pendientes" :key="t.key">
+            <li>
+              <button type="button" class="card flex min-h-16 w-full items-center gap-3 p-3 text-left hover:border-navy/40" @click="abrir(t)">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy" x-icon="pill"></span>
+                <span class="flex-1">
+                  <span class="block font-bold text-navy" x-text="nombreT(t.tratamiento)"></span>
+                  <span class="block text-muted" x-text="$fmt.dosis(t.tratamiento)"></span>
+                </span>
+                <span class="text-right">
+                  <span class="tnum block font-semibold text-navy" x-text="t.hora"></span>
+                  <span class="block text-sm font-semibold text-[#A15C00]" x-show="t.programada < ahora">Sin registrar</span>
+                </span>
+              </button>
+            </li>
+          </template>
+        </ul>
+        <p class="card p-4 text-muted" x-show="!pendientes.length">No te quedan tomas hoy.</p>
+      </section>
+
+      <!-- Registradas hoy -->
+      <section aria-labelledby="titulo-registradas" x-show="registradas.length">
+        <h2 id="titulo-registradas" class="mb-2 text-lg font-bold">Registradas hoy</h2>
+        <ul class="card divide-y divide-borde">
+          <template x-for="t in registradas" :key="t.key">
+            <li>
+              <button type="button" class="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left" @click="abrir(t)">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-full"
+                      :class="t.registro.estado === 'tomada' ? 'bg-ok-50 text-ok' : 'bg-aviso-50 text-[#A15C00]'"
+                      x-icon.dyn="t.registro.estado === 'tomada' ? 'check' : 'x'" data-clase="size-4 stroke-3"></span>
+                <span class="flex-1">
+                  <span class="font-semibold text-navy" x-text="nombreT(t.tratamiento)"></span>
+                  <span class="text-muted" x-text="'· ' + t.hora"></span>
+                </span>
+                <span class="text-sm text-muted" x-text="t.registro.estado === 'tomada' ? 'Tomada ' + $fmt.hora(new Date(t.registro.at)) : 'No tomada'"></span>
+              </button>
+            </li>
+          </template>
+        </ul>
+      </section>
+    </main>
+  </div></div>
+
+  <!-- Mensaje de confirmación (lector de pantalla + visual) -->
+  <div class="aviso-flotante" aria-live="polite">
+    <p x-show="mensaje" x-transition.opacity x-cloak class="flex items-center gap-2 rounded-full bg-navy px-5 py-3 font-semibold text-white shadow-flotante">
+      <span x-icon="check" class="text-salud"></span><span x-text="mensaje"></span>
+    </p>
+  </div>
+
+  <!-- Modal: elegir toma -->
+  <template x-if="modal === 'elegir'">
+    <div>
+      <div class="velo" @click="cerrar()"></div>
+      <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="titulo-elegir" x-trap.noscroll="true">
+        <div class="flex items-center justify-between">
+          <h2 id="titulo-elegir" class="text-xl font-bold">¿Qué toma quieres registrar?</h2>
+          <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="cerrar()" aria-label="Cerrar"><span x-icon="x"></span></button>
+        </div>
+        <ul class="mt-4 space-y-2">
+          <template x-for="t in candidatas" :key="t.key">
+            <li><button type="button" class="opcion" @click="abrir(t)">
+              <span><span x-text="nombreT(t.tratamiento)"></span> <span class="font-normal text-muted" x-text="'· ' + $fmt.dosis(t.tratamiento)"></span></span>
+              <span class="tnum" x-text="t.hora"></span>
+            </button></li>
+          </template>
+        </ul>
+        <p x-show="!candidatas.length" class="mt-4 text-muted">No tienes tomas pendientes hoy.</p>
+      </div>
+    </div>
+  </template>
+
+  <!-- Modal: ¿Tomaste X? -->
+  <template x-if="modal === 'toma' && toma">
+    <div>
+      <div class="velo" @click="cerrar()"></div>
+      <div class="modal pointer-events-none">
+        <div class="card pointer-events-auto w-full max-w-sm p-5 shadow-flotante" role="dialog" aria-modal="true" aria-labelledby="titulo-toma">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="titulo-toma" class="text-xl font-bold">¿Tomaste <span x-text="nombreT(toma.tratamiento)"></span>?</h2>
+              <p class="mt-1 text-muted"><span x-text="$fmt.dosis(toma.tratamiento)"></span> · <span class="tnum" x-text="toma.hora"></span></p>
+            </div>
+            <button type="button" class="-mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-fondo" @click="cerrar()" aria-label="Cerrar"><span x-icon="x"></span></button>
+          </div>
+          <div class="mt-5 grid grid-cols-2 gap-3">
+            <button type="button" class="btn-primario min-h-14 text-lg" @click="confirmarSi()" x-init="$el.focus()">Sí</button>
+            <button type="button" class="btn-aviso min-h-14 text-lg" @click="noLaTome()">No la tomé</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Modal: posible duplicado -->
+  <template x-if="modal === 'duplicado' && toma">
+    <div>
+      <div class="velo" @click="cerrar()"></div>
+      <div class="modal pointer-events-none">
+        <div class="card pointer-events-auto w-full max-w-sm p-5 shadow-flotante" role="alertdialog" aria-modal="true" aria-labelledby="titulo-dup" aria-describedby="texto-dup">
+          <h2 id="titulo-dup" class="text-xl font-bold">Ya está registrada</h2>
+          <p id="texto-dup" class="mt-2">Ya registraste <strong x-text="nombreT(toma.tratamiento)"></strong> hace <strong x-text="minutosDup"></strong> <span x-text="minutosDup === 1 ? 'minuto' : 'minutos'"></span>. ¿Quieres registrarla otra vez?</p>
+          <div class="mt-5 grid gap-3">
+            <button type="button" class="btn-secundario min-h-14" @click="cerrar()" x-init="$el.focus()">No, ya está bien</button>
+            <button type="button" class="btn-primario min-h-14" @click="guardarSi()">Sí, registrar otra vez</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <nav-paciente activa="inicio"></nav-paciente>
+
+  <script type="module">
+    import { iniciar, almacen, datos, tomasDelDia, buscarToma, registrarToma, duplicadoReciente, adherenciaMes, nombreTratamiento, diasInventario, fmt, requierePaciente } from '/src/app.js'
+    requierePaciente()
+    iniciar({
+      inicio: () => ({
+        nombre: fmt.nombre(almacen.nombre()),
+        ahora: new Date(),
+        tomas: [],
+        adh: { pct: null },
+        modal: null, toma: null, minutosDup: 0,
+        mensaje: '',
+        avisoDescartado: !!almacen.avisos().instalar,
+        get inicial() { return (this.nombre || almacen.paciente()?.codigo.slice(-3) || 'A').charAt(0).toUpperCase() },
+        get pendientes() { return this.tomas.filter((t) => !t.registro) },
+        get registradas() { return this.tomas.filter((t) => t.registro).sort((a, b) => b.programada - a.programada) },
+        get candidatas() {
+          const limite = new Date(this.ahora.getTime() + 60 * 60000)
+          const cercanas = this.pendientes.filter((t) => t.programada <= limite)
+          return cercanas.length ? cercanas : this.pendientes.slice(0, 1)
+        },
+        get inventarioBajo() {
+          return (almacen.paciente()?.tratamientos || []).filter((t) => { const d = diasInventario(t); return d !== null && d < datos.config.diasAvisoInventario })
+        },
+        get mostrarAvisoInstalar() {
+          const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+          const permiso = 'Notification' in window ? Notification.permission : 'denied'
+          return !this.avisoDescartado && (!instalada || permiso !== 'granted')
+        },
+        nombreT: nombreTratamiento,
+        diasInv: diasInventario,
+        init() {
+          this.refrescar()
+          // Enlace directo desde la notificación: /paciente/inicio.html?toma=<id>
+          const key = new URLSearchParams(location.search).get('toma')
+          if (key) { const t = buscarToma(key); if (t) this.abrir(t); history.replaceState(null, '', location.pathname) }
+        },
+        refrescar() {
+          this.ahora = new Date()
+          this.tomas = tomasDelDia(this.ahora)
+          this.adh = adherenciaMes()
+        },
+        registrarDesdeBoton() {
+          if (this.candidatas.length === 1) this.abrir(this.candidatas[0])
+          else this.modal = 'elegir'
+        },
+        abrir(t) { this.toma = t; this.modal = 'toma' },
+        cerrar() { this.modal = null; this.toma = null },
+        confirmarSi() {
+          const dup = duplicadoReciente(this.toma.tratamiento.id)
+          if (dup) { this.minutosDup = fmt.minutosDesde(dup.at); this.modal = 'duplicado'; return }
+          this.guardarSi()
+        },
+        guardarSi() {
+          registrarToma(this.toma, 'tomada')
+          this.avisar(`${nombreTratamiento(this.toma.tratamiento)} registrada a las ${fmt.hora(new Date())}`)
+          this.cerrar(); this.refrescar()
+        },
+        noLaTome() { location.href = `/paciente/barreras.html?toma=${encodeURIComponent(this.toma.key)}` },
+        descartarAvisoInstalar() { almacen.descartarAviso('instalar'); this.avisoDescartado = true },
+        avisar(m) { this.mensaje = m; clearTimeout(this._t); this._t = setTimeout(() => (this.mensaje = ''), 3500) },
+      }),
+    })
+  </script>
+</body>
+</html>

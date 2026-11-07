@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\TratamientoFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+#[Fillable(['paciente_id', 'farmaco_id', 'cantidad', 'unidad', 'inventario', 'activo'])]
+class Tratamiento extends Model
+{
+    /** @use HasFactory<TratamientoFactory> */
+    use HasFactory;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'cantidad' => 'decimal:2',
+            'inventario' => 'integer',
+            'activo' => 'boolean',
+        ];
+    }
+
+    /**
+     * paciente
+     *
+     * @return BelongsTo<Paciente, $this>
+     */
+    public function paciente(): BelongsTo
+    {
+        return $this->belongsTo(Paciente::class);
+    }
+
+    /**
+     * farmaco
+     *
+     * @return BelongsTo<Farmaco, $this>
+     */
+    public function farmaco(): BelongsTo
+    {
+        return $this->belongsTo(Farmaco::class);
+    }
+
+    /**
+     * pautas
+     *
+     * @return HasMany<Pauta, $this>
+     */
+    public function pautas(): HasMany
+    {
+        return $this->hasMany(Pauta::class);
+    }
+
+    /**
+     * tomas
+     *
+     * @return HasMany<Toma, $this>
+     */
+    public function tomas(): HasMany
+    {
+        return $this->hasMany(Toma::class);
+    }
+
+    /**
+     * Pauta vigente (las anteriores se conservan como histórico).
+     *
+     * @return HasOne<Pauta, $this>
+     */
+    public function pautaVigente(): HasOne
+    {
+        return $this->hasOne(Pauta::class)->whereNull('reemplazada_at')->latestOfMany();
+    }
+}
