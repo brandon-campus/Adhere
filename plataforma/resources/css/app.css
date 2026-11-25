@@ -94,6 +94,33 @@
 html[data-vista="simple"] .solo-completa { display: none !important; }
 html[data-vista="completa"] .solo-simple { display: none !important; }
 
+/* ---------- Asistente (app del paciente) ---------- */
+@layer components {
+  /* Formato de las respuestas: párrafos y listas generados por formatear() en app.js. */
+  .texto-asistente p + p, .texto-asistente p + ul, .texto-asistente p + ol,
+  .texto-asistente ul + p, .texto-asistente ol + p { @apply mt-2; }
+  .texto-asistente ul { @apply mt-1 list-disc space-y-1 pl-5; }
+  .texto-asistente ol { @apply mt-1 list-decimal space-y-1 pl-5; }
+  .texto-asistente strong { @apply font-semibold text-navy; }
+
+  .punto-escribiendo { @apply inline-block size-2 rounded-full bg-salud-600/70; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mensaje-nuevo { animation: mensaje-aparece 220ms ease-out both; }
+  .punto-escribiendo { animation: punto-escribiendo 1.2s ease-in-out infinite; }
+}
+
+@keyframes mensaje-aparece {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes punto-escribiendo {
+  0%, 60%, 100% { opacity: 0.35; transform: none; }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
 /* ---------- Panel clínico (solo escritorio, PRD §2) ---------- */
 @layer components {
   .panel { @apply min-h-dvh min-w-[1024px] pl-64; }

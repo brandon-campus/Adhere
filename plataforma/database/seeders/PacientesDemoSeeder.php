@@ -16,6 +16,7 @@ use App\Models\Pauta;
 use App\Models\Toma;
 use App\Models\TomaBarrera;
 use App\Models\User;
+use App\Services\GeneradorDeAlertas;
 use App\Services\MaterializadorDeTomas;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
@@ -33,27 +34,27 @@ class PacientesDemoSeeder extends Seeder
     /**
      * Perfiles: adherencia al inicio (p0) y actual (p1), barreras habituales y medicación.
      *
-     * @var list<array{codigo: string, medico: int, enfermedades: list<string>, barreras: list<string>, sin_registro_dias?: int, meds: list<array{farmaco: string, horas: list<string>, p0: float, p1: float, inventario: int|null}>}>
+     * @var list<array{codigo: string, medico: int, enfermedades: list<string>, barreras: list<string>, sin_registro_dias?: int, meds: list<array{farmaco: string, horas: list<string>, p0: float, p1: float, inventario: int|null, desde_dias?: int}>}>
      */
     private const PERFILES = [
         ['codigo' => 'PAC-TGN-001', 'medico' => 0, 'enfermedades' => ['hipertension'], 'barreras' => ['olvido', 'fuera-casa'],
-            'meds' => [['farmaco' => 'Enalapril', 'horas' => ['08:00', '20:00'], 'p0' => 0.9, 'p1' => 0.96, 'inventario' => 34]]],
+            'meds' => [['farmaco' => 'Enalapril', 'horas' => ['08:00', '20:00'], 'desde_dias' => 420, 'p0' => 0.9, 'p1' => 0.96, 'inventario' => 34]]],
         ['codigo' => 'PAC-TGN-002', 'medico' => 0, 'enfermedades' => ['hipertension', 'hipercolesterolemia'], 'barreras' => ['olvido', 'efectos'],
-            'meds' => [['farmaco' => 'Amlodipino', 'horas' => ['09:00'], 'p0' => 0.92, 'p1' => 0.86, 'inventario' => 20],
+            'meds' => [['farmaco' => 'Amlodipino', 'horas' => ['09:00'], 'desde_dias' => 700, 'p0' => 0.92, 'p1' => 0.86, 'inventario' => 20],
                 ['farmaco' => 'Atorvastatina', 'horas' => ['21:00'], 'p0' => 0.9, 'p1' => 0.94, 'inventario' => 18]]],
         ['codigo' => 'PAC-TGN-003', 'medico' => 0, 'enfermedades' => ['hipercolesterolemia'], 'barreras' => ['efectos', 'no-necesito', 'me-encuentro-bien'],
             'meds' => [['farmaco' => 'Simvastatina', 'horas' => ['22:00'], 'p0' => 0.85, 'p1' => 0.6, 'inventario' => 12]]],
         ['codigo' => 'PAC-TGN-004', 'medico' => 0, 'enfermedades' => ['hipertension'], 'barreras' => ['olvido'],
-            'meds' => [['farmaco' => 'Losartán', 'horas' => ['08:30'], 'p0' => 0.95, 'p1' => 0.97, 'inventario' => 40]]],
+            'meds' => [['farmaco' => 'Losartán', 'horas' => ['08:30'], 'desde_dias' => 900, 'p0' => 0.95, 'p1' => 0.97, 'inventario' => 40]]],
         ['codigo' => 'PAC-TGN-005', 'medico' => 0, 'enfermedades' => ['hipertension', 'hipercolesterolemia'], 'barreras' => ['se-acabo', 'sin-receta', 'olvido'],
-            'meds' => [['farmaco' => 'Enalapril', 'horas' => ['08:00'], 'p0' => 0.8, 'p1' => 0.85, 'inventario' => 25],
+            'meds' => [['farmaco' => 'Enalapril', 'horas' => ['08:00'], 'p0' => 0.8, 'desde_dias' => 500, 'p1' => 0.85, 'inventario' => 25],
                 ['farmaco' => 'Simvastatina', 'horas' => ['22:00'], 'p0' => 0.75, 'p1' => 0.7, 'inventario' => 9]]],
         ['codigo' => 'PAC-TGN-006', 'medico' => 0, 'enfermedades' => ['hipercolesterolemia'], 'barreras' => ['dudas', 'olvido'],
             'meds' => [['farmaco' => 'Atorvastatina', 'horas' => ['21:00'], 'p0' => 0.82, 'p1' => 0.91, 'inventario' => 22]]],
         ['codigo' => 'PAC-TGN-007', 'medico' => 1, 'enfermedades' => ['hipertension'], 'barreras' => ['me-encuentro-bien', 'no-necesito', 'tragar'], 'sin_registro_dias' => 5,
-            'meds' => [['farmaco' => 'Amlodipino', 'horas' => ['08:00'], 'p0' => 0.7, 'p1' => 0.5, 'inventario' => 6]]],
+            'meds' => [['farmaco' => 'Amlodipino', 'horas' => ['08:00'], 'p0' => 0.7, 'desde_dias' => 800, 'p1' => 0.5, 'inventario' => 6]]],
         ['codigo' => 'PAC-TGN-008', 'medico' => 1, 'enfermedades' => ['hipertension'], 'barreras' => ['se-acabo', 'fuera-casa'],
-            'meds' => [['farmaco' => 'Losartán', 'horas' => ['08:00', '20:00'], 'p0' => 0.88, 'p1' => 0.84, 'inventario' => 0]]],
+            'meds' => [['farmaco' => 'Losartán', 'horas' => ['08:00', '20:00'], 'desde_dias' => 300, 'p0' => 0.88, 'p1' => 0.84, 'inventario' => 0]]],
     ];
 
     public function run(MaterializadorDeTomas $materializador): void
@@ -103,7 +104,8 @@ class PacientesDemoSeeder extends Seeder
                     'tratamiento_id' => $tratamiento->id,
                     'horas' => $med['horas'],
                     'dias' => [1, 2, 3, 4, 5, 6, 7],
-                    'inicio' => $inicio->toDateString(),
+                    // Fecha de inicio real del tratamiento (puede ser anterior al historial simulado).
+                    'inicio' => now()->subDays($med['desde_dias'] ?? self::DIAS_HISTORIAL)->toDateString(),
                 ]);
 
                 $materializador->materializar($pauta, $inicio, now());
@@ -111,7 +113,32 @@ class PacientesDemoSeeder extends Seeder
             }
         }
 
+        $this->codigosSinCanjear($centro, $medicos->first(), $enfermedades->all());
+
         $materializador->materializarHorizonte();
+        app(GeneradorDeAlertas::class)->sincronizar();
+    }
+
+    /**
+     * Códigos generados por el profesional y todavía no usados en la app, para probar el onboarding:
+     * PAC-TGN-009 con enfermedad y medicación precargadas, PAC-TGN-010 sin precarga.
+     *
+     * @param  array<string, int>  $enfermedades
+     */
+    private function codigosSinCanjear(Centro $centro, User $medico, array $enfermedades): void
+    {
+        $conPrecarga = Paciente::query()->updateOrCreate(['codigo' => 'PAC-TGN-009'], [
+            'centro_id' => $centro->id, 'medico_id' => $medico->id, 'estado' => EstadoPaciente::Pendiente,
+        ]);
+        $conPrecarga->enfermedades()->sync([$enfermedades['hipertension']]);
+        $conPrecarga->tratamientos()->firstOrCreate(
+            ['farmaco_id' => Farmaco::query()->where('nombre_comercial', 'Enalapril')->value('id')],
+            ['cantidad' => 1, 'unidad' => 'comprimido'],
+        );
+
+        Paciente::query()->updateOrCreate(['codigo' => 'PAC-TGN-010'], [
+            'centro_id' => $centro->id, 'medico_id' => $medico->id, 'estado' => EstadoPaciente::Pendiente,
+        ]);
     }
 
     /**

@@ -13,10 +13,16 @@ return [
         'sistema' => 'Relacionadas con el sistema sanitario',
         'socioeconomica' => 'Socioeconómicas',
     ],
+    'tipo_alerta' => [
+        'critica' => 'Adherencia baja',
+        'sin_registro' => 'Sin registros',
+        'inventario' => 'Medicación agotada',
+        'cambios_registro' => 'Cambios al registrarse',
+    ],
     'nivel' => [
-        'buena' => 'Buena',
-        'mejorable' => 'Mejorable',
-        'critica' => 'Crítica',
+        'buena' => 'Óptima',
+        'mejorable' => 'Moderada',
+        'critica' => 'Baja',
         'sin_datos' => 'Sin datos',
     ],
 ];

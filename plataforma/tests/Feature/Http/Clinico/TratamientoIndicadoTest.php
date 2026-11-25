@@ -1,0 +1,102 @@
+<?php
+
+use App\Models\Centro;
+use App\Models\Enfermedad;
+use App\Models\Farmaco;
+use App\Models\Paciente;
+use App\Models\User;
+
+use function Pest\Laravel\actingAs;
+
+beforeEach(function () {
+    $this->centro = Centro::factory()->create(['codigo' => 'TGN']);
+    $this->medico = User::factory()->medico()->for($this->centro)->create();
+    $this->paciente = Paciente::factory()->pendiente()->for($this->centro)->for($this->medico, 'medico')->create(['codigo' => 'PAC-TGN-100']);
+});
+
+/**
+ * @return array<string, mixed>
+ */
+function medicamentoIndicado(Farmaco $farmaco, array $cambios = []): array
+{
+    return [
+        'farmaco_id' => $farmaco->id,
+        'cantidad' => 1,
+        'unidad' => 'comprimido',
+        'horas' => ['08:00', '21:00'],
+        'dias' => [1, 2, 3, 4, 5, 6, 7],
+        'duracion_unidad' => 'indefinido',
+        ...$cambios,
+    ];
+}
+
+it('sends the doctor to fill in the treatment when they choose to load it', function () {
+    actingAs($this->medico)->post(route('clinico.pacientes.store'), ['codigo' => 'PAC-TGN-200', 'carga' => 'medico'])
+        ->assertRedirect(route('clinico.pacientes.tratamiento.edit', 'PAC-TGN-200'));
+
+    actingAs($this->medico)->post(route('clinico.pacientes.store'), ['codigo' => 'PAC-TGN-201', 'carga' => 'paciente'])
+        ->assertRedirect(route('clinico.pacientes.index'));
+});
+
+it('saves the diseases and the medication with its schedule for the patient to confirm', function () {
+    $enfermedad = Enfermedad::factory()->create();
+    $farmaco = Farmaco::factory()->create();
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
+        'enfermedades' => [$enfermedad->id],
+        'tratamientos' => [medicamentoIndicado($farmaco, ['horas' => ['21:00', '08:00'], 'duracion_unidad' => 'meses', 'duracion_valor' => 3])],
+    ])->assertRedirect(route('clinico.pacientes.index'));
+
+    $tratamiento = $this->paciente->tratamientos()->sole();
+
+    expect($this->paciente->enfermedades()->pluck('enfermedades.id')->all())->toBe([$enfermedad->id])
+        ->and($tratamiento->farmaco_id)->toBe($farmaco->id)
+        ->and($tratamiento->pautas()->count())->toBe(0)
+        ->and($tratamiento->pauta_propuesta)->toEqual(['horas' => ['08:00', '21:00'], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'meses', 'duracion_valor' => 3]);
+});
+
+it('replaces the previous indication and allows leaving it empty for the patient', function () {
+    $farmaco = Farmaco::factory()->create();
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), ['tratamientos' => [medicamentoIndicado($farmaco)]]);
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [])->assertRedirect();
+
+    expect($this->paciente->tratamientos()->count())->toBe(0);
+});
+
+it('shows the saved indication when editing it again', function () {
+    $farmaco = Farmaco::factory()->create(['nombre_comercial' => '[DEMO] Indicado']);
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), ['tratamientos' => [medicamentoIndicado($farmaco)]]);
+
+    actingAs($this->medico)->get(route('clinico.pacientes.tratamiento.edit', $this->paciente))
+        ->assertOk()
+        ->assertSee('21:00')
+        ->assertSee(__('Guardar tratamiento'));
+
+    actingAs($this->medico)->get(route('clinico.pacientes.index'))->assertSee(__('Editar tratamiento indicado'));
+});
+
+it('rejects drugs outside the library and duplicated drugs', function (array $tratamientos) {
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), ['tratamientos' => $tratamientos])
+        ->assertSessionHasErrors();
+
+    expect($this->paciente->tratamientos()->count())->toBe(0);
+})->with([
+    'no drug chosen' => fn () => [medicamentoIndicado(Farmaco::factory()->make(['id' => null]))],
+    'pending review drug' => fn () => [medicamentoIndicado(Farmaco::factory()->create(['pendiente_revision' => true]))],
+    'duplicated' => function () {
+        $farmaco = Farmaco::factory()->create();
+
+        return [medicamentoIndicado($farmaco), medicamentoIndicado($farmaco)];
+    },
+]);
+
+it('only lets the patient own doctor edit it, and only before the patient signs up', function () {
+    actingAs(User::factory()->medico()->for($this->centro)->create())
+        ->get(route('clinico.pacientes.tratamiento.edit', $this->paciente))->assertForbidden();
+
+    $activo = Paciente::factory()->for($this->centro)->for($this->medico, 'medico')->create();
+
+    actingAs($this->medico)->get(route('clinico.pacientes.tratamiento.edit', $activo))->assertForbidden();
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $activo), [])->assertForbidden();
+});

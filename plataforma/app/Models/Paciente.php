@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 /**
  * Paciente seudonimizado: se identifica solo por su código. El nombre vive únicamente en el dispositivo (PRD §4.1).
@@ -26,7 +28,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 class Paciente extends Authenticatable
 {
     /** @use HasFactory<PacienteFactory> */
-    use HasFactory;
+    use HasFactory, HasPushSubscriptions, Notifiable;
 
     /**
      * Get the attributes that should be cast.

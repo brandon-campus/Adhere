@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Paciente;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -44,7 +46,14 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Actúa como el paciente desde su dispositivo vinculado (cookie con el token del dispositivo).
+ */
+function comoPaciente(Paciente $paciente): TestCase
 {
-    // ..
+    $token = Str::random(64);
+    $paciente->forceFill(['dispositivo_token_hash' => hash('sha256', $token)])->saveQuietly();
+
+    // withCredentials: las peticiones JSON de los tests solo envían cookies si se pide.
+    return test()->withCredentials()->withCookie(config('adhere.cookie_dispositivo'), $token);
 }

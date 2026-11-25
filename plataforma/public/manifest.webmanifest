@@ -1,0 +1,16 @@
+{
+  "name": "Adhere",
+  "short_name": "Adhere",
+  "description": "Registro de tomas y apoyo al tratamiento",
+  "start_url": "/paciente/inicio",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F8FB",
+  "theme_color": "#14284B",
+  "lang": "es",
+  "icons": [
+    { "src": "/iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

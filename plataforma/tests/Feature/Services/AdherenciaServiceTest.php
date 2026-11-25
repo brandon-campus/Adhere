@@ -59,10 +59,10 @@ it('summarises several treatments in one query', function () {
 it('maps percentages to traffic-light levels with the default thresholds', function (?int $porcentaje, NivelAdherencia $esperado) {
     expect(app(AdherenciaService::class)->nivel($porcentaje))->toBe($esperado);
 })->with([
-    'exactly 90 is good' => [90, NivelAdherencia::Buena],
-    '89 needs improvement' => [89, NivelAdherencia::Mejorable],
-    'exactly 80 needs improvement' => [80, NivelAdherencia::Mejorable],
-    '79 is critical' => [79, NivelAdherencia::Critica],
+    'exactly 85 is optimal' => [85, NivelAdherencia::Buena],
+    '84 is moderate' => [84, NivelAdherencia::Mejorable],
+    'exactly 70 is moderate' => [70, NivelAdherencia::Mejorable],
+    '69 is low' => [69, NivelAdherencia::Critica],
     'no data' => [null, NivelAdherencia::SinDatos],
 ]);
 

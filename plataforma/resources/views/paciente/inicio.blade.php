@@ -1,0 +1,269 @@
+<x-layouts.paciente :titulo="__('Inicio')" pestana="inicio">
+    @php
+        $describir = fn ($toma) => [
+            'id' => $toma->id,
+            'nombre' => $toma->tratamiento->farmaco->nombre_comercial,
+            'dosis' => $toma->tratamiento->dosis(),
+            'hora' => $toma->programada_para->format('H:i'),
+            'tomada' => route('paciente.tomas.tomada', $toma),
+            'barreras' => route('paciente.tomas.barreras', $toma),
+        ];
+        $tomasModal = $candidatas->map($describir)->keyBy('id');
+        $siguiente = $pendientes->first(fn ($t) => ! $tomasModal->has($t->id));
+        $duplicado = session('duplicado');
+        $estadoInicial = match (true) {
+            $duplicado !== null && $tomasModal->has($duplicado['toma']) => ['modal' => 'duplicado', 'toma' => $duplicado['toma']],
+            $tomaAbierta !== null && $tomasModal->has($tomaAbierta) => ['modal' => 'toma', 'toma' => $tomaAbierta],
+            default => ['modal' => null, 'toma' => null],
+        };
+    @endphp
+
+    <div x-data="{
+            tomas: @js($tomasModal),
+            candidatas: @js($candidatas->pluck('id')),
+            modal: @js($estadoInicial['modal']),
+            tomaId: @js($estadoInicial['toma']),
+            get toma() { return this.tomas[this.tomaId] ?? null },
+            abrir(id) { this.tomaId = id; this.modal = 'toma' },
+            registrar() { this.candidatas.length === 1 ? this.abrir(this.candidatas[0]) : this.modal = 'elegir' },
+            cerrar() { this.modal = null; this.tomaId = null },
+         }" @keydown.escape.window="cerrar()">
+
+        <header class="app-header">{{ __('Inicio') }}</header>
+
+        <div class="space-y-5 px-5 pb-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-8 lg:gap-y-5 lg:space-y-0 lg:px-0 lg:[&>*]:col-start-1">
+            {{-- Recordatorios: pide el permiso de avisos aquí mismo ("Ahora no" lo oculta 7 días) --}}
+            <section x-data="recordatoriosMedicacion(@js(route('paciente.instalar')))" x-show="visible" x-cloak
+                     class="rounded-card border border-[#C9D3DF] bg-[#E3E8EF] p-4" aria-labelledby="t-recordatorios">
+                <div class="flex items-start gap-3">
+                    <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy text-white"><x-lucide-bell class="size-5" aria-hidden="true" /></span>
+                    <div class="flex-1">
+                        <h2 id="t-recordatorios" class="font-bold text-navy">{{ __('Recordatorios de medicación') }}</h2>
+                        <p class="text-sm text-muted" x-show="!bloqueado">{{ __('Para recibir tus recordatorios de medicación, por favor, activa las notificaciones.') }}</p>
+                        <p class="text-sm text-muted" x-show="bloqueado" x-cloak role="alert">{{ __('Las notificaciones están bloqueadas en este navegador. Actívalas en los ajustes del navegador para Adhere.') }}</p>
+                        <div class="mt-3 flex items-center gap-2">
+                            <button type="button" class="btn-primario min-h-10 px-5 text-sm" @click="aceptar()" :disabled="activando" x-show="!bloqueado">{{ __('Aceptar') }}</button>
+                            <button type="button" class="btn-texto min-h-10 text-sm text-muted" @click="ahoraNo()">{{ __('Ahora no') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {{-- Saludo: el nombre solo existe en este dispositivo --}}
+            <section class="flex items-center gap-3" x-data="{ nombre: (() => { try { return localStorage.getItem('adhere.nombre') || '' } catch (e) { return '' } })() }">
+                <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-salud font-display text-xl font-bold text-navy" aria-hidden="true" x-text="(nombre || 'A').charAt(0).toUpperCase()">A</span>
+                <div>
+                    <h1 class="text-xl font-bold" x-text="nombre ? @js(__('¡Hola, :nombre!')).replace(':nombre', nombre) : @js(__('¡Hola!'))">{{ __('¡Hola!') }}</h1>
+                    <p class="text-muted">{{ ucfirst(now()->locale(app()->getLocale())->isoFormat(match (app()->getLocale()) { 'es' => 'dddd, D [de] MMMM', 'en' => 'dddd, D MMMM', default => 'dddd, D MMMM' })) }}</p>
+                </div>
+            </section>
+
+
+            {{-- Inventario bajo --}}
+            @foreach ($inventario_bajo as $fila)
+                <div class="flex items-start gap-3 rounded-card border border-mejorable/40 bg-mejorable-50 p-3 pl-4">
+                    <x-lucide-package class="mt-0.5 size-5 text-[#A15C00]" aria-hidden="true" />
+                    <p class="flex-1">{!! __(':medicamento: te quedan para :dias.', [
+                        'medicamento' => '<strong>'.e($fila['tratamiento']->farmaco->nombre_comercial).'</strong>',
+                        'dias' => '<strong>'.e(trans_choice(':count día|:count días', $fila['dias'])).'</strong>',
+                    ]) !!}</p>
+                </div>
+            @endforeach
+
+            {{-- Acción principal --}}
+            <button type="button" class="btn-primario min-h-16 w-full text-lg shadow-card" @click="registrar()">
+                <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
+            </button>
+
+            {{-- Adherencia del mes: anillo (completa) / texto (sencilla) --}}
+            <section class="card p-5 lg:sticky lg:top-10 lg:col-start-2! lg:row-span-6 lg:row-start-1" aria-labelledby="titulo-adherencia">
+                <h2 id="titulo-adherencia" class="sr-only">{{ __('Tu adherencia este mes') }}</h2>
+                @php $sinDatos = $adherencia_mes['porcentaje'] === null; @endphp
+                <div class="solo-completa flex flex-col items-center">
+                    <div class="relative size-44">
+                        <svg viewBox="0 0 120 120" class="size-44 -rotate-90" aria-hidden="true">
+                            <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF2" stroke-width="12"/>
+                            @unless ($sinDatos)
+                                <circle cx="60" cy="60" r="52" fill="none" stroke="#4FA82B" stroke-width="12" stroke-linecap="round"
+                                        stroke-dasharray="{{ round($adherencia_mes['porcentaje'] / 100 * 326.7, 1) }} 326.7"/>
+                            @endunless
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+                            <span class="text-[0.7rem] leading-tight font-semibold tracking-wide text-muted uppercase">{{ __('Tu adherencia de este mes') }}</span>
+                            @if ($sinDatos)
+                                <span class="mt-1 font-display text-xl font-bold text-muted">{{ __('Sin datos') }}</span>
+                            @else
+                                <span class="tnum mt-0.5 font-display text-4xl font-bold text-navy">{{ $adherencia_mes['porcentaje'] }}%</span>
+                            @endif
+                        </div>
+                    </div>
+                    <p class="mt-3 text-center text-muted">
+                        @if ($sinDatos)
+                            {{ __('Todavía no hay tomas registradas este mes.') }}
+                        @else
+                            {!! __('Has tomado :tomadas de :total tomas.', [
+                                'tomadas' => '<span class="tnum font-semibold text-texto">'.$adherencia_mes['tomadas'].'</span>',
+                                'total' => '<span class="tnum font-semibold text-texto">'.$adherencia_mes['total'].'</span>',
+                            ]) !!}
+                        @endif
+                    </p>
+                    <a href="{{ route('paciente.adherencia') }}" wire:navigate class="btn-texto mt-1">{{ __('Ver gráfico mensual') }}<x-lucide-chevron-right class="size-4" aria-hidden="true" /></a>
+                </div>
+                @if ($sinDatos)
+                    <p class="solo-simple text-lg text-muted">{{ __('Todavía no hay tomas registradas este mes.') }}</p>
+                @else
+                    <p class="solo-simple text-lg">{!! __('Este mes has tomado :tomadas de :total tomas.', [
+                        'tomadas' => '<strong class="tnum">'.$adherencia_mes['tomadas'].'</strong>',
+                        'total' => '<strong class="tnum">'.$adherencia_mes['total'].'</strong>',
+                    ]) !!}</p>
+                @endif
+            </section>
+
+            {{-- Próximas tomas --}}
+            <section aria-labelledby="titulo-proximas">
+                <h2 id="titulo-proximas" class="mb-2 text-lg font-bold">{{ __('Próximas tomas') }}</h2>
+                @forelse ($pendientes as $toma)
+                    @php $registrable = $tomasModal->has($toma->id); @endphp
+                    {{-- Solo las tomas registrables son pulsables; las demás informan desde cuándo se podrán registrar. --}}
+                    <{{ $registrable ? 'button' : 'div' }} @if ($registrable) type="button" @click="abrir({{ $toma->id }})" @endif
+                        class="card mb-2 flex min-h-16 w-full items-center gap-3 p-3 text-left {{ $registrable ? 'hover:border-navy/40' : '' }}">
+                        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy"><x-lucide-pill class="size-5" aria-hidden="true" /></span>
+                        <span class="flex-1">
+                            <span class="block font-bold text-navy">{{ $toma->tratamiento->farmaco->nombre_comercial }}</span>
+                            <span class="block text-muted">{{ $toma->tratamiento->dosis() }}</span>
+                        </span>
+                        <span class="text-right">
+                            <span class="tnum block font-semibold text-navy">{{ $toma->programada_para->format('H:i') }}</span>
+                            @if ($toma->programada_para->isPast())
+                                <span class="block text-sm font-semibold text-[#A15C00]">{{ __('Sin registrar') }}</span>
+                            @elseif (! $registrable)
+                                <span class="block text-sm text-muted">{{ __('Desde las :hora', ['hora' => $toma->programada_para->copy()->subMinutes(config('adhere.minutos_adelanto_registro'))->format('H:i')]) }}</span>
+                            @endif
+                        </span>
+                    </{{ $registrable ? 'button' : 'div' }}>
+                @empty
+                    <div class="card p-4">
+                        <p class="text-muted">{{ __('No te quedan tomas hoy.') }}</p>
+                        @if ($proximas->isNotEmpty())
+                            @php $cuando = $proximas->first()->programada_para; @endphp
+                            <p class="mt-2 flex items-start gap-2 font-semibold text-navy">
+                                <x-lucide-clock class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                                <span>
+                                    {{ __('Próxima toma: :dia · :hora', [
+                                        'dia' => $cuando->isTomorrow() ? __('mañana') : $cuando->locale(app()->getLocale())->isoFormat('dddd D'),
+                                        'hora' => $cuando->format('H:i'),
+                                    ]) }}
+                                    <span class="block font-normal text-muted">{{ $proximas->map(fn ($t) => $t->tratamiento->farmaco->nombre_comercial)->unique()->join(', ') }}</span>
+                                </span>
+                            </p>
+                        @endif
+                    </div>
+                @endforelse
+            </section>
+
+            {{-- Vídeo tutorial (configurable en administración) --}}
+            @if ($videoTutorial)
+                <a href="{{ $videoTutorial }}" target="_blank" rel="noopener" class="flex min-h-16 items-center gap-3 rounded-card border border-borde bg-[#F0F4F9] px-4 py-3 hover:bg-[#E3E9F1]">
+                    <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-navy"><x-lucide-video class="size-5" aria-hidden="true" /></span>
+                    <span class="flex-1">
+                        <span class="block font-bold text-navy uppercase">{{ __('¿Cómo se usa Adhere?') }}</span>
+                        <span class="block text-sm text-muted">{{ __('Ver vídeo tutorial') }}</span>
+                    </span>
+                    <x-lucide-external-link class="size-4 text-muted" aria-hidden="true" />
+                </a>
+            @endif
+
+            {{-- Registradas hoy --}}
+            @if ($registradas->isNotEmpty())
+                <section aria-labelledby="titulo-registradas">
+                    <h2 id="titulo-registradas" class="mb-2 text-lg font-bold">{{ __('Registradas hoy') }}</h2>
+                    <ul class="card divide-y divide-borde">
+                        @foreach ($registradas as $toma)
+                            @php $tomada = $toma->estado === \App\Enums\EstadoToma::Tomada; @endphp
+                            <li class="flex min-h-14 items-center gap-3 px-4 py-2">
+                                <span class="flex size-8 shrink-0 items-center justify-center rounded-full {{ $tomada ? 'bg-ok-50 text-ok' : 'bg-aviso-50 text-[#A15C00]' }}">
+                                    @if ($tomada) <x-lucide-check class="size-4 stroke-3" aria-hidden="true" /> @else <x-lucide-x class="size-4 stroke-3" aria-hidden="true" /> @endif
+                                </span>
+                                <span class="flex-1"><span class="font-semibold text-navy">{{ $toma->tratamiento->farmaco->nombre_comercial }}</span> <span class="text-muted">· {{ $toma->programada_para->format('H:i') }}</span></span>
+                                <span class="text-sm text-muted">{{ $tomada ? __('Tomada :hora', ['hora' => $toma->registrada_en->format('H:i')]) : __('No tomada') }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+        </div>
+
+        {{-- Hoja: elegir toma --}}
+        <template x-if="modal === 'elegir'">
+            <div>
+                <div class="velo" @click="cerrar()"></div>
+                <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="titulo-elegir" x-trap.noscroll="true">
+                    <div class="flex items-center justify-between">
+                        <h2 id="titulo-elegir" class="text-xl font-bold">{{ __('¿Qué toma quieres registrar?') }}</h2>
+                        <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="cerrar()" aria-label="{{ __('Cerrar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
+                    </div>
+                    <ul class="mt-4 space-y-2" x-show="candidatas.length">
+                        <template x-for="id in candidatas" :key="id">
+                            <li><button type="button" class="opcion" @click="abrir(id)">
+                                <span><span x-text="tomas[id].nombre"></span> <span class="font-normal text-muted" x-text="'· ' + tomas[id].dosis"></span></span>
+                                <span class="tnum" x-text="tomas[id].hora"></span>
+                            </button></li>
+                        </template>
+                    </ul>
+                    <div x-show="!candidatas.length" class="mt-4">
+                        <p>{{ __('Ahora no tienes ninguna toma para registrar.') }}</p>
+                        @if ($siguiente)
+                            <p class="mt-1 text-muted">{{ __('La próxima es :medicamento a las :hora.', ['medicamento' => $siguiente->tratamiento->farmaco->nombre_comercial, 'hora' => $siguiente->programada_para->format('H:i')]) }}</p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Modal: ¿Tomaste X? --}}
+        <template x-if="modal === 'toma' && toma">
+            <div>
+                <div class="velo" @click="cerrar()"></div>
+                <div class="modal pointer-events-none">
+                    <div class="card pointer-events-auto w-full max-w-sm p-5 shadow-flotante" role="dialog" aria-modal="true" aria-labelledby="titulo-toma">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 id="titulo-toma" class="text-xl font-bold" x-text="@js(__('¿Tomaste :medicamento?')).replace(':medicamento', toma.nombre)"></h2>
+                                <p class="mt-1 text-muted"><span x-text="toma.dosis"></span> · <span class="tnum" x-text="toma.hora"></span></p>
+                            </div>
+                            <button type="button" class="-mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-fondo" @click="cerrar()" aria-label="{{ __('Cerrar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
+                        </div>
+                        <div class="mt-5 grid grid-cols-2 gap-3">
+                            <form method="POST" :action="toma.tomada">
+                                @csrf
+                                <button type="submit" class="btn-primario min-h-14 w-full text-lg" x-init="$el.focus()">{{ __('Sí') }}</button>
+                            </form>
+                            <a :href="toma.barreras" class="btn-aviso min-h-14 text-lg">{{ __('No la tomé') }}</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Modal: posible duplicado --}}
+        <template x-if="modal === 'duplicado' && toma">
+            <div>
+                <div class="velo" @click="cerrar()"></div>
+                <div class="modal pointer-events-none">
+                    <div class="card pointer-events-auto w-full max-w-sm p-5 shadow-flotante" role="alertdialog" aria-modal="true" aria-labelledby="titulo-dup" aria-describedby="texto-dup">
+                        <h2 id="titulo-dup" class="text-xl font-bold">{{ __('Ya está registrada') }}</h2>
+                        <p id="texto-dup" class="mt-2">{{ trans_choice('Ya registraste :medicamento hace :count minuto. ¿Quieres registrarla otra vez?|Ya registraste :medicamento hace :count minutos. ¿Quieres registrarla otra vez?', $duplicado['minutos'] ?? 0, ['medicamento' => $duplicado ? ($tomasModal[$duplicado['toma']]['nombre'] ?? '') : '']) }}</p>
+                        <div class="mt-5 grid gap-3">
+                            <button type="button" class="btn-secundario min-h-14" @click="cerrar()" x-init="$el.focus()">{{ __('No, ya está bien') }}</button>
+                            <form method="POST" :action="toma.tomada">
+                                @csrf
+                                <input type="hidden" name="confirmar" value="1">
+                                <button type="submit" class="btn-primario min-h-14 w-full">{{ __('Sí, registrar otra vez') }}</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </div>
+</x-layouts.paciente>

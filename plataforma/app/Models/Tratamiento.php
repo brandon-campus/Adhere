@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['paciente_id', 'farmaco_id', 'cantidad', 'unidad', 'inventario', 'activo'])]
+#[Fillable(['paciente_id', 'farmaco_id', 'cantidad', 'unidad', 'inventario', 'pauta_propuesta', 'activo'])]
 class Tratamiento extends Model
 {
     /** @use HasFactory<TratamientoFactory> */
@@ -26,6 +26,7 @@ class Tratamiento extends Model
         return [
             'cantidad' => 'decimal:2',
             'inventario' => 'integer',
+            'pauta_propuesta' => 'array',
             'activo' => 'boolean',
         ];
     }
@@ -78,5 +79,24 @@ class Tratamiento extends Model
     public function pautaVigente(): HasOne
     {
         return $this->hasOne(Pauta::class)->whereNull('reemplazada_at')->latestOfMany();
+    }
+
+    /**
+     * Cantidad por toma con su unidad, traducida: "1 comprimido", "1,5 cápsulas".
+     */
+    public function dosis(): string
+    {
+        $cantidad = (float) $this->cantidad;
+        $unidades = [
+            'comprimido' => [__('comprimido'), __('comprimidos')],
+            'capsula' => [__('cápsula'), __('cápsulas')],
+            'ml' => ['ml', 'ml'],
+            'gota' => [__('gota'), __('gotas')],
+            'sobre' => [__('sobre'), __('sobres')],
+        ];
+        [$singular, $plural] = $unidades[$this->unidad] ?? [$this->unidad, $this->unidad];
+        $numero = rtrim(rtrim(number_format($cantidad, 2, ',', ''), '0'), ',');
+
+        return $numero.' '.($cantidad == 1 ? $singular : $plural);
     }
 }

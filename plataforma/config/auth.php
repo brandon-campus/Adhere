@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Paciente;
 use App\Models\User;
 
 return [
@@ -75,7 +76,7 @@ return [
 
         'pacientes' => [
             'driver' => 'eloquent',
-            'model' => AppModelsPaciente::class,
+            'model' => Paciente::class,
         ],
 
         // 'users' => [

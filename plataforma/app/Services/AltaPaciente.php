@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\EstadoPaciente;
+use App\Enums\TipoAlerta;
+use App\Models\Paciente;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Cierra el onboarding: activa el código, guarda consentimiento, enfermedades,
+ * preferencias y medicación, genera las tomas y vincula el dispositivo.
+ */
+class AltaPaciente
+{
+    public function __construct(
+        private PlanTratamientos $plan,
+        private DispositivoPaciente $dispositivo,
+        private TratamientoIndicado $indicado,
+    ) {}
+
+    /**
+     * @param  array{aviso_legal_id: int, aceptado_at: string, pin_hash: string, telefono?: string|null, enfermedades: list<int>}  $perfil
+     * @param  array{vista: string, tamano_letra: int, tipo_notificacion: string, tratamientos: list<array{farmaco_id?: int|null, nombre_libre?: string|null, cantidad: float|string, unidad: string, horas: list<string>, dias: list<int|string>, duracion_valor?: int|string|null, duracion_unidad: string}>}  $configuracion
+     */
+    public function completar(Paciente $paciente, array $perfil, array $configuracion): Paciente
+    {
+        DB::transaction(function () use ($paciente, $perfil, $configuracion): void {
+            $paciente->update([
+                'estado' => EstadoPaciente::Activo,
+                'vinculado_at' => now(),
+                'pin_hash' => $perfil['pin_hash'],
+                'telefono' => $perfil['telefono'] ?? null,
+                'vista' => $configuracion['vista'],
+                'tamano_letra' => $configuracion['tamano_letra'],
+                'tipo_notificacion' => $configuracion['tipo_notificacion'],
+                'idioma' => app()->getLocale(),
+            ]);
+
+            $paciente->enfermedades()->sync($perfil['enfermedades']);
+            $paciente->consentimientos()->create([
+                'aviso_legal_id' => $perfil['aviso_legal_id'],
+                'aceptado_at' => $perfil['aceptado_at'],
+            ]);
+
+            // La medicación indicada por el profesional se mostró en el formulario: se reemplaza por la enviada
+            // y, si el paciente cambió algo, se avisa al profesional con el detalle.
+            $propuesta = $this->indicado->propuesta($paciente);
+
+            if ($propuesta->isNotEmpty() && ($cambios = $this->indicado->cambios($propuesta, $configuracion['tratamientos'])) !== []) {
+                $paciente->alertas()->updateOrCreate(
+                    ['clave' => 'cambios-registro'],
+                    ['tipo' => TipoAlerta::CambiosRegistro, 'detalle' => ['cambios' => $cambios], 'revisada_at' => null, 'revisada_por' => null],
+                );
+            }
+
+            $paciente->tratamientos()->whereDoesntHave('pautas')->delete();
+
+            foreach ($configuracion['tratamientos'] as $datos) {
+                $this->plan->crear($paciente, $datos);
+            }
+        });
+
+        $this->dispositivo->vincular($paciente);
+
+        return $paciente;
+    }
+}

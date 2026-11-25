@@ -14,10 +14,16 @@ return [
         'sistema' => 'Relacionades amb el sistema sanitari',
         'socioeconomica' => 'Socioeconòmiques',
     ],
+    'tipo_alerta' => [
+        'critica' => 'Adherència baixa',
+        'sin_registro' => 'Sense registres',
+        'inventario' => 'Medicació esgotada',
+        'cambios_registro' => 'Canvis en registrar-se',
+    ],
     'nivel' => [
-        'buena' => 'Bona',
-        'mejorable' => 'Millorable',
-        'critica' => 'Crítica',
+        'buena' => 'Òptima',
+        'mejorable' => 'Moderada',
+        'critica' => 'Baixa',
         'sin_datos' => 'Sense dades',
     ],
 ];

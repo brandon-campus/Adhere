@@ -1,30 +1,21 @@
-{{-- Cuadrado del semáforo: color + icono, para no depender solo del color (accesible para daltónicos). --}}
+{{-- Cuadrado del semáforo (color liso, según el diseño). El nivel se anuncia a lectores de pantalla y en el title. --}}
 @props(['nivel', 'tamano' => 'sm'])
 
 @php
-    $clases = match ($nivel) {
-        \App\Enums\NivelAdherencia::Buena => 'bg-ok text-white',
-        \App\Enums\NivelAdherencia::Mejorable => 'bg-mejorable text-navy',
-        \App\Enums\NivelAdherencia::Critica => 'bg-critico text-white',
-        \App\Enums\NivelAdherencia::SinDatos => 'bg-borde text-muted',
+    $color = match ($nivel) {
+        \App\Enums\NivelAdherencia::Buena => 'bg-[#8BC34A]',
+        \App\Enums\NivelAdherencia::Mejorable => 'bg-[#FF8A00]',
+        \App\Enums\NivelAdherencia::Critica => 'bg-[#FF3341]',
+        \App\Enums\NivelAdherencia::SinDatos => 'bg-[#D5DCE6]',
     };
-    $caja = $tamano === 'lg' ? 'size-10 rounded-lg' : 'size-6 rounded-md';
-    $icono = $tamano === 'lg' ? 'size-5' : 'size-3.5';
+    $caja = match ($tamano) {
+        'xl' => 'size-11 rounded-md',
+        'lg' => 'size-10 rounded-lg',
+        'md' => 'size-8 rounded-md',
+        default => 'size-6 rounded-md',
+    };
 @endphp
 
-<span {{ $attributes->class(["flex shrink-0 items-center justify-center {$caja} {$clases}"]) }} title="{{ $nivel->etiqueta() }}">
-    @switch($nivel)
-        @case(\App\Enums\NivelAdherencia::Buena)
-            <x-lucide-check class="{{ $icono }} stroke-[2.6]" aria-hidden="true" />
-            @break
-        @case(\App\Enums\NivelAdherencia::Mejorable)
-            <x-lucide-triangle-alert class="{{ $icono }} stroke-[2.6]" aria-hidden="true" />
-            @break
-        @case(\App\Enums\NivelAdherencia::Critica)
-            <x-lucide-octagon-alert class="{{ $icono }} stroke-[2.6]" aria-hidden="true" />
-            @break
-        @default
-            <x-lucide-minus class="{{ $icono }}" aria-hidden="true" />
-    @endswitch
+<span {{ $attributes->merge(['title' => $nivel->etiqueta()])->class(["block shrink-0 {$caja} {$color}"]) }}>
     <span class="sr-only">{{ $nivel->etiqueta() }}</span>
 </span>

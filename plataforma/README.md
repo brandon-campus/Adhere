@@ -44,7 +44,14 @@ Ver el PRD en `../Docs/adhere-prd-antigravity.md` y las decisiones técnicas en 
    php artisan serve
    ```
 
-4. **Tareas programadas** (generar tomas y cerrar las vencidas). En desarrollo:
+4. **Avisos push:** generar las claves VAPID una vez (quedan en `.env`). En Windows, PHP necesita la configuración de OpenSSL:
+   ```powershell
+   $env:OPENSSL_CONF = "<carpeta de PHP>\extras\ssl\openssl.cnf"
+   php artisan webpush:vapid
+   ```
+   Los avisos solo llegan por HTTPS (o `localhost`), y en iPhone solo con la app instalada en la pantalla de inicio.
+
+5. **Tareas programadas** (generar tomas, cerrar las vencidas, enviar avisos). En desarrollo:
    ```bash
    php artisan schedule:work
    ```
@@ -59,7 +66,15 @@ Todos los datos son ficticios (`[DEMO]`). Contraseña de los tres usuarios: `Adh
 | `medico@adhere.demo` | Médica, 6 pacientes | `/clinico/login` |
 | `medico2@adhere.demo` | Médico, 2 pacientes | `/clinico/login` |
 
-Pacientes: `PAC-TGN-001` a `PAC-TGN-008`, con 60 días de historial de tomas y barreras.
+**App del paciente** (`/paciente`, pensada para móvil):
+
+| Código | Para probar |
+|--------|-------------|
+| `PAC-TGN-009` | Registro completo, con enfermedad y medicación precargadas por la médica |
+| `PAC-TGN-010` | Registro completo, sin precarga |
+| `PAC-TGN-001` a `PAC-TGN-008` | "Iniciar sesión" con PIN `1234`: pacientes con 60 días de historial |
+
+Al terminar un registro, el código queda vinculado. Para volver a probarlo: `php artisan migrate:fresh --seed`.
 
 ## Tests
 
@@ -75,6 +90,8 @@ Usan la base `adhere_testing` en MySQL (mismo motor que producción).
 |---------|----------|--------------|
 | `tomas:materializar` | Genera las tomas de los próximos 7 días a partir de las pautas vigentes | Cada hora |
 | `tomas:cerrar-vencidas` | Marca como "sin registro" las tomas pendientes vencidas hace más de N horas | Cada 15 min |
+| `avisos:tomas` | Aviso push de cada toma a los pacientes con aviso "en cada toma" | Cada minuto |
+| `avisos:resumen {diaria\|semanal\|quincenal}` | Recordatorio resumen | 08:00 (diaria cada día; semanal y quincenal los lunes) |
 
 ## Estructura relevante
 

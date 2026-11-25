@@ -16,10 +16,11 @@ return [
 
     'ajustes' => [
         // Semáforo de adherencia (PRD §5.9) [A CONFIRMAR]
-        'umbral_buena' => 90,
-        'umbral_mejorable' => 80,
+        'umbral_buena' => 85,
+        'umbral_mejorable' => 70,
         'periodo_adherencia_dias' => 30,
         'puntos_tendencia' => 5,
+        'dias_fase_iniciacion' => 90,
 
         // Registro de tomas
         'ventana_duplicados_minutos' => 30,
@@ -42,6 +43,8 @@ return [
             'dolor en el pecho', 'dolor de pecho', 'no puedo respirar', 'dificultad para respirar',
             'me ahogo', 'desmayo', 'me he desmayado', 'pérdida de conocimiento', 'perdida de conocimiento',
         ],
+        // Texto que ve el paciente ante una señal de alarma. Vacío = texto por defecto traducido.
+        'mensaje_alarma' => null,
     ],
 
     /*
@@ -54,6 +57,49 @@ return [
     */
     'asistente_habilitado' => (bool) env('ASSISTANT_ENABLED', false),
 
+    /*
+    | Asistente: proveedor de respuestas y límites de la conversación.
+    | Driver "mock": respuestas simuladas a partir de la ficha del fármaco (prototipo, sin LLM).
+    | Driver "webhook": envía la pregunta por POST al workflow de n8n y espera su respuesta.
+    */
+    'asistente' => [
+        'driver' => env('ASSISTANT_DRIVER', 'mock'),
+        'webhook_url' => env('N8N_ASISTENTE_WEBHOOK_URL'),
+        'webhook_segundos_espera' => (int) env('ASSISTANT_WEBHOOK_TIMEOUT', 60),
+        'mensajes_historial' => 30,
+        'max_caracteres' => 500,
+
+        // [A CONFIRMAR con la clienta] Si una alarma detectada por el asistente crea una alerta para el médico.
+        'alerta_urgencia' => (bool) env('ASISTENTE_ALERTA_URGENCIA', false),
+
+        // [A CONFIRMAR con la clienta] Sugerencia al médico: misma subbarrera N o más veces en D días.
+        'sugerencia_min_veces' => (int) env('ASISTENTE_SUGERENCIA_MIN_VECES', 2),
+        'sugerencia_dias' => (int) env('ASISTENTE_SUGERENCIA_DIAS', 30),
+
+        // Periodos del informe del asistente en la ficha clínica (días) y el de por defecto.
+        'periodos_informe' => [7, 30, 90],
+        'periodo_informe' => 30,
+    ],
+
+    // Autoría que se muestra en la app del paciente ("adhere by …").
+    'autora' => env('ADHERE_AUTORA', 'Paula García Martínez'),
+
     'idiomas' => ['es', 'ca', 'en'],
+
+    /*
+    | Unidades de dosis disponibles al configurar un medicamento.
+    */
+    'unidades' => ['comprimido', 'capsula', 'ml', 'gota', 'sobre'],
+
+    /*
+    | Minutos antes de la hora programada en los que ya se puede registrar una toma.
+    */
+    'minutos_adelanto_registro' => 120,
+
+    /*
+    | Cookie que vincula el navegador del paciente con su cuenta (token del dispositivo).
+    */
+    'cookie_dispositivo' => 'adhere_dispositivo',
+    'dias_cookie_dispositivo' => 400,
 
 ];

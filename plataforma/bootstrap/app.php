@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\AsegurarProfesionalActivo;
 use App\Http\Middleware\ExigirCambioPassword;
+use App\Http\Middleware\ReconocerDispositivoPaciente;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,10 +19,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'profesional.activo' => AsegurarProfesionalActivo::class,
             'password.cambiada' => ExigirCambioPassword::class,
+            'paciente.dispositivo' => ReconocerDispositivoPaciente::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn () => route('clinico.login'));
-        $middleware->redirectUsersTo(fn () => route('clinico.pacientes.index'));
+        // Debe reconocer el dispositivo antes de que `auth:paciente` decida (Laravel ordena los middleware por prioridad).
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: ReconocerDispositivoPaciente::class);
+
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('paciente', 'paciente/*')
+            ? route('paciente.bienvenida')
+            : route('clinico.login'));
+        $middleware->redirectUsersTo(fn (Request $request) => $request->is('paciente', 'paciente/*')
+            ? route('paciente.inicio')
+            : route('clinico.pacientes.index'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

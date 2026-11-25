@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Barrera;
 use App\Models\Centro;
 use App\Models\Paciente;
 use App\Models\Pauta;
 use App\Models\Toma;
+use App\Models\TomaBarrera;
 use App\Models\Tratamiento;
 use App\Models\User;
 
@@ -35,7 +37,7 @@ it('hides patients who were deactivated', function () {
     actingAs($medico)->get(route('clinico.pacientes.index'))->assertDontSee($inactivo->codigo);
 });
 
-it('shows the adherence of each medication', function () {
+it('shows one traffic-light square per medication with its adherence', function () {
     $this->freezeTime();
     $medico = User::factory()->medico()->create();
     $tratamiento = Tratamiento::factory()->for(Paciente::factory()->for($medico, 'medico'))->create();
@@ -45,8 +47,7 @@ it('shows the adherence of each medication', function () {
 
     actingAs($medico)->get(route('clinico.pacientes.index'))
         ->assertOk()
-        ->assertSeeInOrder([$tratamiento->farmaco->nombre_comercial, '75%'])
-        ->assertSee(__('enums.nivel.critica'));
+        ->assertSee($tratamiento->farmaco->nombre_comercial.': 75 % ('.__('enums.nivel.mejorable').')');
 });
 
 it('runs a constant number of queries regardless of the number of patients', function () {
@@ -65,4 +66,104 @@ it('runs a constant number of queries regardless of the number of patients', fun
     Tratamiento::factory()->count(4)->for(Paciente::factory()->for($medico, 'medico'))->has(Pauta::factory())->create();
 
     expect($contar())->toBe($conUno);
+});
+
+it('opens the patient record from each row', function () {
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create(['codigo' => 'PAC-TGN-001']);
+
+    actingAs($medico)->get(route('clinico.pacientes.index'))
+        ->assertSee(route('clinico.pacientes.show', $paciente), false)
+        ->assertSee(__('Nombre oculto'));
+});
+
+it('shows the patient record and logs the access for auditing', function () {
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create(['codigo' => 'PAC-TGN-001']);
+
+    actingAs($medico)->get(route('clinico.pacientes.show', $paciente))
+        ->assertOk()
+        ->assertSee('PAC-TGN-001')
+        ->assertSee(__('Detalle de medicación'));
+
+    $this->assertDatabaseHas('auditoria_accesos', ['user_id' => $medico->id, 'paciente_id' => $paciente->id, 'accion' => 'ver_ficha']);
+});
+
+it('forbids opening the record of another doctor patient', function () {
+    $paciente = Paciente::factory()->create();
+
+    actingAs(User::factory()->medico()->create())->get(route('clinico.pacientes.show', $paciente))->assertForbidden();
+
+    $this->assertDatabaseCount('auditoria_accesos', 0);
+});
+
+it('shows each medication schedule, start, phase and most frequent barrier', function () {
+    $this->travelTo('2026-11-13 10:00:00');
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+    $reciente = Tratamiento::factory()->for($paciente)->create();
+    Pauta::factory()->for($reciente)->create(['horas' => ['08:00', '21:00'], 'inicio' => '2026-10-20']);
+    $antiguo = Tratamiento::factory()->for($paciente)->create();
+    Pauta::factory()->for($antiguo)->create(['horas' => ['14:00'], 'inicio' => '2025-05-15']);
+    $olvido = Barrera::factory()->create(['texto' => ['es' => 'Me olvidé'], 'sugerencia_medico' => ['es' => 'Asociar la toma al desayuno.']]);
+    foreach (range(1, 2) as $dia) {
+        TomaBarrera::factory()->for($olvido)->for(Toma::factory()->noTomada()->for($reciente)->state(['programada_para' => now()->subDays($dia)]))->create();
+    }
+
+    actingAs($medico)->get(route('clinico.pacientes.show', $paciente))
+        ->assertOk()
+        ->assertSee(now()->translatedFormat('F'))
+        ->assertSeeInOrder([$reciente->farmaco->nombre_comercial, '1-0-1', '20/10/2026', __('Iniciación'), 'Me olvidé'])
+        ->assertSeeInOrder([$antiguo->farmaco->nombre_comercial, '0-1-0', '15/5/2025', __('Implementación')])
+        ->assertSee('Asociar la toma al desayuno.');
+});
+
+it('records a manual intervention and an encrypted clinical note', function () {
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+
+    actingAs($medico)->post(route('clinico.pacientes.intervenciones.store', $paciente), ['fecha' => now()->toDateString(), 'texto' => 'Llamada para revisar horarios'])
+        ->assertRedirect(route('clinico.pacientes.show', $paciente));
+    actingAs($medico)->post(route('clinico.pacientes.notas.store', $paciente), ['texto' => 'Refiere mareos'])
+        ->assertRedirect(route('clinico.pacientes.show', $paciente));
+
+    expect($paciente->intervenciones()->sole()->texto)->toBe('Llamada para revisar horarios')
+        ->and(DB::table('notas_clinicas')->value('texto'))->not->toBe('Refiere mareos')
+        ->and($paciente->notasClinicas()->sole()->texto)->toBe('Refiere mareos');
+});
+
+it('forbids writing interventions or notes on another doctor patient', function (string $ruta, array $datos) {
+    $paciente = Paciente::factory()->create();
+
+    actingAs(User::factory()->medico()->create())->post(route($ruta, $paciente), $datos)->assertForbidden();
+})->with([
+    'intervention' => ['clinico.pacientes.intervenciones.store', ['fecha' => '2026-11-01', 'texto' => 'x']],
+    'note' => ['clinico.pacientes.notas.store', ['texto' => 'x']],
+]);
+
+it('registers a patient check from the list and shows it as reviewed today', function () {
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+
+    actingAs($medico)->get(route('clinico.pacientes.index'))
+        ->assertSee(__('Registrar revisión de :codigo', ['codigo' => $paciente->codigo]));
+
+    actingAs($medico)->post(route('clinico.pacientes.revision', $paciente), ['observacion' => 'Sin incidencias'])
+        ->assertRedirect(route('clinico.pacientes.index'));
+
+    expect($paciente->intervenciones()->sole())
+        ->texto->toBe(__('Revisión del paciente').': Sin incidencias')
+        ->user_id->toBe($medico->id);
+
+    actingAs($medico)->get(route('clinico.pacientes.index'))
+        ->assertSee(__('Revisado hoy'))
+        ->assertDontSee(__('Registrar revisión de :codigo', ['codigo' => $paciente->codigo]));
+});
+
+it('forbids checking another doctor patient', function () {
+    $paciente = Paciente::factory()->create();
+
+    actingAs(User::factory()->medico()->create())->post(route('clinico.pacientes.revision', $paciente))->assertForbidden();
+
+    expect($paciente->intervenciones()->count())->toBe(0);
 });

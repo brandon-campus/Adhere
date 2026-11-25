@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
-#[Fillable(['tratamiento_id', 'pauta_id', 'programada_para', 'estado', 'registrada_en', 'registrada_por_type', 'registrada_por_id', 'origen'])]
+#[Fillable(['tratamiento_id', 'pauta_id', 'programada_para', 'estado', 'registrada_en', 'registrada_por_type', 'registrada_por_id', 'origen', 'notificada_at'])]
 class Toma extends Model
 {
     /** @use HasFactory<TomaFactory> */
@@ -30,6 +30,7 @@ class Toma extends Model
             'registrada_en' => 'datetime',
             'estado' => EstadoToma::class,
             'origen' => OrigenToma::class,
+            'notificada_at' => 'datetime',
         ];
     }
 

@@ -1,0 +1,39 @@
+<x-layouts.paciente :titulo="__('Anotado')">
+    @php
+        $farmaco = $toma->tratamiento->farmaco;
+        $conRecomendacion = $toma->reportesBarrera->filter(fn ($r) => $r->barrera && filled($r->barrera->recomendacion));
+    @endphp
+
+    <div class="flex items-center gap-3">
+        <span class="flex size-11 items-center justify-center rounded-full bg-navy-50 text-navy"><x-lucide-clipboard-check class="size-5" aria-hidden="true" /></span>
+        <h1 class="text-2xl font-bold">{{ __('Anotado') }}</h1>
+    </div>
+    <p class="mt-2">{!! __('Tu profesional sanitario podrá ver por qué no tomaste :medicamento.', ['medicamento' => '<strong>'.e($farmaco->nombre_comercial).'</strong>']) !!}</p>
+
+    @if ($conRecomendacion->isNotEmpty())
+        <section class="mt-6 space-y-3" aria-labelledby="titulo-reco">
+            <h2 id="titulo-reco" class="text-lg font-bold">{{ __('Qué puedes hacer') }}</h2>
+            @foreach ($conRecomendacion as $reporte)
+                <article class="card p-4">
+                    <h3 class="font-sans font-bold text-navy">{{ $reporte->barrera->texto }}</h3>
+                    <p class="mt-1">{{ $reporte->barrera->recomendacion }}</p>
+                </article>
+            @endforeach
+        </section>
+    @endif
+
+    @if (filled($farmaco->dosis_olvidada))
+        <details class="card group mt-4">
+            <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold text-navy">
+                <x-lucide-clock-alert class="size-5 text-[#A15C00]" aria-hidden="true" />
+                <span class="flex-1">{{ __('Qué hacer si olvidé una dosis') }}</span>
+                <x-lucide-chevron-down class="size-5 transition group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <p class="border-t border-borde px-4 py-3">{{ $farmaco->dosis_olvidada }}</p>
+        </details>
+    @endif
+
+    <div class="mt-auto pt-8">
+        <a href="{{ route('paciente.inicio') }}" class="btn-primario w-full">{{ __('Volver al inicio') }}</a>
+    </div>
+</x-layouts.paciente>
