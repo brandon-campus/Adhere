@@ -252,7 +252,7 @@ window.adhereActivarPush = async () => {
             (await registro.pushManager.getSubscription()) ||
             (await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey }));
 
-        const respuesta = await fetch('/paciente/push/suscripcion', {
+        const respuesta = await fetch(document.querySelector('meta[name="push-suscripcion-url"]')?.content, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

@@ -22,6 +22,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @if ($paciente)
         <meta name="vapid-public-key" content="{{ config('webpush.vapid.public_key') }}">
+        <meta name="push-suscripcion-url" content="{{ route('paciente.push.store') }}">
     @endif
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     <x-marca.favicon />
@@ -68,7 +69,7 @@
     @livewireScripts
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register(@js(asset('sw.js')), { scope: '/' })
+            navigator.serviceWorker.register(@js(asset('sw.js')), { scope: @js(url('/').'/') })
                 // Mantiene viva la suscripción push si el paciente ya dio permiso.
                 .then(() => window.adhereActivarPush?.())
                 .catch(() => {});
