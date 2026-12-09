@@ -32,7 +32,7 @@
                     </div>
                 </fieldset>
 
-                <x-tratamientos.editor :legend="__('Medicamentos')" :ayuda="__('Elige cada medicamento de la biblioteca e indica cantidad, horas, días y duración.')" :libre="false" />
+                <x-tratamientos.editor :legend="__('Medicamentos')" :ayuda="__('Elige cada medicamento de la biblioteca e indica su pauta (mañana - tarde - noche), días y duración. La hora la elegirá el paciente.')" :libre="false" por-momentos />
 
                 <p x-show="!tratamientos.length" x-cloak class="rounded-lg bg-fondo p-4 text-sm text-muted">{{ __('Sin medicamentos: el paciente los añadirá al registrarse.') }}</p>
 

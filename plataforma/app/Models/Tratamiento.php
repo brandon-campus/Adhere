@@ -4,17 +4,39 @@ namespace App\Models;
 
 use Database\Factories\TratamientoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['paciente_id', 'farmaco_id', 'cantidad', 'unidad', 'inventario', 'pauta_propuesta', 'activo'])]
+#[Fillable(['paciente_id', 'farmaco_id', 'cantidad', 'unidad', 'inventario', 'pauta_propuesta', 'activo', 'seguimiento_app'])]
 class Tratamiento extends Model
 {
     /** @use HasFactory<TratamientoFactory> */
     use HasFactory;
+
+    /**
+     * "Seguimiento en la app" encendido por defecto (como en la base de datos).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'seguimiento_app' => true,
+    ];
+
+    /**
+     * Medicamentos en curso que el paciente ve en su app (con "Seguimiento en la app" encendido).
+     *
+     * @param  Builder<Tratamiento>  $query
+     */
+    #[Scope]
+    protected function enSeguimiento(Builder $query): void
+    {
+        $query->where('activo', true)->where('seguimiento_app', true);
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -28,6 +50,7 @@ class Tratamiento extends Model
             'inventario' => 'integer',
             'pauta_propuesta' => 'array',
             'activo' => 'boolean',
+            'seguimiento_app' => 'boolean',
         ];
     }
 
@@ -84,9 +107,9 @@ class Tratamiento extends Model
     /**
      * Cantidad por toma con su unidad, traducida: "1 comprimido", "1,5 cápsulas".
      */
-    public function dosis(): string
+    public function dosis(?float $cantidad = null): string
     {
-        $cantidad = (float) $this->cantidad;
+        $cantidad ??= (float) $this->cantidad;
         $unidades = [
             'comprimido' => [__('comprimido'), __('comprimidos')],
             'capsula' => [__('cápsula'), __('cápsulas')],

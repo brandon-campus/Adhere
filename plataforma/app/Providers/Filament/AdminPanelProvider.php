@@ -31,7 +31,10 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('Adhere · Administración')
-            ->favicon(asset('icono.svg'))
+            // Logo centralizado en <x-marca.logo>: el icono sobre fondo azul se ve en modo claro y oscuro.
+            ->brandLogo(fn () => view('filament.marca'))
+            ->brandLogoHeight('2.5rem')
+            ->favicon(asset('favicon.ico'))
             ->colors([
                 'primary' => Color::hex('#14284B'),
                 'success' => Color::hex('#2EAD5B'),

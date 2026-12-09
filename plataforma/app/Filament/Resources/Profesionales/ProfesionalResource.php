@@ -6,9 +6,12 @@ use App\Enums\Rol;
 use App\Filament\Resources\Profesionales\Pages\CreateProfesional;
 use App\Filament\Resources\Profesionales\Pages\EditProfesional;
 use App\Filament\Resources\Profesionales\Pages\ListProfesionales;
+use App\Http\Controllers\Clinico\ImpresionController;
 use App\Models\Centro;
 use App\Models\Paciente;
 use App\Models\User;
+use App\Services\InvitacionesProfesional;
+use App\Support\Correo;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -16,6 +19,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -88,6 +92,14 @@ class ProfesionalResource extends Resource
                         ->helperText(fn (?User $record): ?string => $record?->pacientes()->exists()
                             ? 'Tiene pacientes asignados: para cambiarlo de centro, reasígnalos primero (acción «Dar de baja»).'
                             : null),
+                    // Solo al crear y si la app tiene correo configurado.
+                    Toggle::make('enviar_invitacion')
+                        ->label('Enviar invitación por correo')
+                        ->helperText('Recibirá un enlace de un solo uso (72 h) para crear su contraseña. La contraseña temporal se sigue mostrando para imprimirla si la prefieres.')
+                        ->default(true)
+                        ->dehydrated()
+                        ->visible(fn (string $operation): bool => $operation === 'create' && Correo::disponible())
+                        ->columnSpanFull(),
                 ]),
         ]);
     }
@@ -158,10 +170,18 @@ class ProfesionalResource extends Resource
                         ->label('Nueva contraseña temporal')
                         ->icon(Heroicon::OutlinedKey)
                         ->requiresConfirmation()
-                        ->modalDescription('La contraseña actual deja de funcionar. Deberá cambiar la nueva en su próximo acceso.')
+                        ->modalDescription('La contraseña actual deja de funcionar. Deberá cambiar la nueva en su próximo acceso. Podrás imprimirla.')
                         ->action(function (User $record): void {
                             self::notificarPassword($record, self::asignarPasswordTemporal($record));
                         }),
+                    // Solo si la app tiene correo configurado (no con los mailers "log"/"array").
+                    Action::make('enviarInvitacion')
+                        ->label('Enviar invitación por correo')
+                        ->icon(Heroicon::OutlinedEnvelope)
+                        ->visible(fn (User $record): bool => Correo::disponible() && ! $record->estaBloqueado())
+                        ->requiresConfirmation()
+                        ->modalDescription(fn (User $record): string => 'Recibirá en '.$record->email.' un enlace para crear su contraseña. Sirve una sola vez y caduca en 72 horas. Su contraseña actual sigue funcionando hasta que cree la nueva.')
+                        ->action(fn (User $record) => self::enviarInvitacion($record)),
                     Action::make('bloquear')
                         ->label('Bloquear acceso')
                         ->icon(Heroicon::OutlinedLockClosed)
@@ -267,8 +287,30 @@ class ProfesionalResource extends Resource
         Notification::make()
             ->success()
             ->title('Contraseña temporal de '.e($usuario->name))
-            ->body('Cópiala y entrégala por un canal seguro: no se volverá a mostrar.<br><br><strong style="font-family: monospace; font-size: 1.1em; user-select: all;">'.e($password).'</strong><br><br>Acceso: '.e(route('clinico.login')))
+            ->body('Entrégala por un canal seguro: no se volverá a mostrar.<br><br><strong style="font-family: monospace; font-size: 1.1em; user-select: all;">'.e($password).'</strong><br><br>Acceso: '.e(route('clinico.login')))
+            ->actions([
+                // Hoja con nombre, enlace, usuario, contraseña y aviso de cambiarla (disponible unos minutos).
+                Action::make('imprimir')
+                    ->label('Imprimir')
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->button()
+                    ->url(ImpresionController::prepararCredenciales($usuario, $password), shouldOpenInNewTab: true),
+            ])
             ->persistent()
+            ->send();
+    }
+
+    /**
+     * Envía la invitación por correo (enlace de un solo uso, 72 h) para que cree su contraseña.
+     */
+    public static function enviarInvitacion(User $usuario): void
+    {
+        app(InvitacionesProfesional::class)->enviar($usuario);
+
+        Notification::make()
+            ->success()
+            ->title('Invitación enviada a '.$usuario->email)
+            ->body('El enlace sirve una sola vez y caduca en 72 horas.')
             ->send();
     }
 

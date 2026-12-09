@@ -8,7 +8,7 @@
 
 <aside class="fixed inset-y-0 left-0 z-30 flex w-64 flex-col bg-[#0D253F] px-4 py-6 text-white">
     <a href="{{ route('clinico.pacientes.index') }}" class="mb-8 flex items-center gap-3 px-2">
-        <img src="{{ asset('icono.svg') }}" alt="" class="size-10 rounded-xl ring-1 ring-white/15">
+        <x-marca.logo variante="isotipo" class="h-9 w-auto" />
         <span>
             <span class="block font-display text-lg leading-tight font-bold">Adhere</span>
             <span class="block text-xs tracking-wide text-white/60 uppercase">{{ __('Panel clínico') }}</span>

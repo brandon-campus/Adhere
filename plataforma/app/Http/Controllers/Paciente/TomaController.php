@@ -11,7 +11,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Paciente\BarrerasRequest;
 use App\Models\Barrera;
 use App\Models\Toma;
+use App\Models\Tratamiento;
 use App\Services\RegistroDeTomas;
+use App\Support\Momentos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -36,17 +38,45 @@ class TomaController extends Controller
             ? route('paciente.tratamiento', ['t' => $toma->tratamiento_id])
             : route('paciente.inicio');
         $origen = $desdeTratamiento ? OrigenToma::Tardia : OrigenToma::App;
+        $yaTomada = $toma->estado === EstadoToma::Tomada;
 
         try {
             $registro->marcarTomada($toma, $request->user('paciente'), $origen, confirmarDuplicado: $request->boolean('confirmar'));
         } catch (TomaDuplicadaException $e) {
-            return redirect()->route('paciente.inicio')->with('duplicado', ['toma' => $toma->id, 'minutos' => $e->minutos]);
+            return redirect()->route('paciente.inicio')->with('duplicado', ['toma' => $toma->id, 'aviso' => self::avisoYaRegistrada($e->registrada)]);
         } catch (TomaNoRegistrableException $e) {
             return redirect($destino)->with('aviso', $e->getMessage());
         }
 
+        if ($yaTomada) {
+            return redirect($destino)->with('estado', __(':medicamento: toma extra registrada a las :hora.', [
+                'medicamento' => $toma->tratamiento->farmaco->nombre_comercial,
+                'hora' => now()->format('H:i'),
+            ]));
+        }
+
         return redirect($destino)->with('estado', __(':medicamento registrada a las :hora.', [
             'medicamento' => $toma->tratamiento->farmaco->nombre_comercial,
+            'hora' => now()->format('H:i'),
+        ]));
+    }
+
+    /**
+     * Medicamento a demanda: el paciente registra una toma en cualquier momento desde "Registrar toma".
+     */
+    public function aDemanda(Request $request, Tratamiento $tratamiento, RegistroDeTomas $registro): RedirectResponse
+    {
+        $paciente = $request->user('paciente');
+        abort_unless($tratamiento->paciente_id === $paciente->id, 404);
+
+        try {
+            $registro->registrarADemanda($tratamiento, $paciente);
+        } catch (TomaNoRegistrableException $e) {
+            return redirect()->route('paciente.inicio')->with('aviso', $e->getMessage());
+        }
+
+        return redirect()->route('paciente.inicio')->with('estado', __(':medicamento registrada a las :hora.', [
+            'medicamento' => $tratamiento->farmaco->nombre_comercial,
             'hora' => now()->format('H:i'),
         ]));
     }
@@ -98,6 +128,21 @@ class TomaController extends Controller
         return view('paciente.barreras.resultado', [
             'toma' => $toma->load(['tratamiento.farmaco', 'reportesBarrera.barrera']),
         ]);
+    }
+
+    /**
+     * Aviso único antes de registrar otra toma, tanto si esa toma ya está registrada como si hubo
+     * otra del mismo medicamento hace pocos minutos: "Ya has registrado la toma de esta mañana de…".
+     */
+    public static function avisoYaRegistrada(Toma $registrada): string
+    {
+        $medicamento = $registrada->tratamiento->farmaco->nombre_comercial;
+
+        return match (Momentos::deHora($registrada->programada_para->format('H:i'))) {
+            'manana' => __('Ya has registrado la toma de esta mañana de :medicamento. ¿Seguro que quieres registrar otra?', ['medicamento' => $medicamento]),
+            'tarde' => __('Ya has registrado la toma de esta tarde de :medicamento. ¿Seguro que quieres registrar otra?', ['medicamento' => $medicamento]),
+            default => __('Ya has registrado la toma de esta noche de :medicamento. ¿Seguro que quieres registrar otra?', ['medicamento' => $medicamento]),
+        };
     }
 
     /**

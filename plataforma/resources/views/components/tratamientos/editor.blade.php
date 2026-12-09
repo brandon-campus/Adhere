@@ -1,7 +1,11 @@
-@props(['legend', 'ayuda' => null, 'requerido' => false, 'libre' => true])
+@props(['legend', 'ayuda' => null, 'requerido' => false, 'libre' => true, 'porMomentos' => false, 'unico' => false])
 
 {{-- Editor de medicamentos (registro del paciente y tratamiento indicado por el profesional).
-     Debe estar dentro de un x-data que incluya editorTratamientos(). --}}
+     Debe estar dentro de un x-data que incluya editorTratamientos().
+     - porMomentos (profesional): pauta Mañana · Tarde · Noche con unidades; sin horas.
+     - Registro del paciente: lo indicado por el profesional muestra la pauta y pide la hora de cada momento;
+       lo que añade el paciente lleva cantidad y horas libres.
+     - unico (ficha del paciente): un solo medicamento, sin "Quitar" ni "Añadir medicamento". --}}
 @php
     $unidades = [
         'comprimido' => __('comprimidos'), 'capsula' => __('cápsulas'), 'ml' => 'ml', 'gota' => __('gotas'), 'sobre' => __('sobres'),
@@ -21,13 +25,15 @@
             <div class="card p-4">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-bold tracking-wide text-muted uppercase">{{ __('Medicamento') }} <span x-text="i + 1"></span></span>
-                    <button type="button" x-show="tratamientos.length > {{ $requerido ? 1 : 0 }}" class="btn-texto min-h-10 text-critico" @click="tratamientos.splice(i, 1)">
-                        <x-lucide-trash-2 class="size-4" aria-hidden="true" />{{ __('Quitar') }}
+                    <button type="button" x-show="{{ $unico ? 'false' : 'tratamientos.length > '.($requerido ? 1 : 0) }}" class="btn-texto min-h-10 text-critico" @click="tratamientos.splice(i, 1)">
+                        <template x-if="t.tratamiento_id"><span class="inline-flex items-center gap-1"><x-lucide-pause class="size-4" aria-hidden="true" />{{ __('Suspender') }}</span></template>
+                        <template x-if="!t.tratamiento_id"><span class="inline-flex items-center gap-1"><x-lucide-trash-2 class="size-4" aria-hidden="true" />{{ __('Quitar') }}</span></template>
                     </button>
                 </div>
 
                 {{-- Datos enviados --}}
-                <input type="hidden" :name="`tratamientos[${i}][farmaco_id]`" :value="t.farmaco_id ?? ''">
+                <template x-if="t.tratamiento_id"><input type="hidden" :name="`tratamientos[${i}][tratamiento_id]`" :value="t.tratamiento_id"></template>
+                <input type="hidden" :name="t.tratamiento_id ? null : `tratamientos[${i}][farmaco_id]`" :value="t.farmaco_id ?? ''">
                 <template x-for="d in t.dias" :key="d"><input type="hidden" :name="`tratamientos[${i}][dias][]`" :value="d"></template>
 
                 {{-- Buscador en la biblioteca --}}
@@ -53,8 +59,10 @@
 
                 {{-- Medicamento elegido --}}
                 <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-navy-50 px-4 py-3" x-show="t.farmaco_id">
-                    <span><span class="font-bold text-navy" x-text="farmaco(t.farmaco_id)?.nombre"></span> <span class="text-muted" x-text="farmaco(t.farmaco_id)?.concentracion"></span></span>
-                    <button type="button" class="btn-texto min-h-10 text-sm" @click="t.farmaco_id = null">{{ __('Cambiar') }}</button>
+                    <span x-show="farmaco(t.farmaco_id)"><span class="font-bold text-navy" x-text="farmaco(t.farmaco_id)?.nombre"></span> <span class="text-muted" x-text="farmaco(t.farmaco_id)?.concentracion"></span></span>
+                    {{-- Un medicamento en curso puede no estar en la biblioteca (p. ej. pendiente de revisión): se muestra su nombre. --}}
+                    <span x-show="!farmaco(t.farmaco_id)" class="font-bold text-navy" x-text="t.nombre"></span>
+                    <button type="button" class="btn-texto min-h-10 text-sm" x-show="!t.indicado && !t.tratamiento_id" @click="t.farmaco_id = null">{{ __('Cambiar') }}</button>
                 </div>
 
                 {{-- "No encuentro mi medicamento" --}}
@@ -66,6 +74,87 @@
                 </div>
 
                 <div x-show="t.farmaco_id || t.pendiente" class="mt-4 space-y-4">
+                    @if ($porMomentos)
+                        {{-- Profesional: unidades por momento del día --}}
+                        <div>
+                            <label :for="`uni-${t.uid}`" class="campo-label text-sm">{{ __('Unidad') }}</label>
+                            <select :id="`uni-${t.uid}`" :name="`tratamientos[${i}][unidad]`" class="campo" x-model="t.unidad">
+                                @foreach ($unidades as $valor => $texto)
+                                    <option value="{{ $valor }}">{{ $texto }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <fieldset>
+                            <legend class="campo-label text-sm">{{ __('Pauta') }} <span class="font-normal text-muted tnum" x-show="!t.a_demanda" x-text="'(' + pautaCorta(t.momentos) + ')'"></span></legend>
+                            <span class="campo-ayuda" x-show="!t.a_demanda">{{ __('Unidades en cada momento del día (0, 0,5, 1, 2…). La hora la elige el paciente.') }}</span>
+                            {{-- A demanda (sin pauta fija, p. ej. inhaladores): se ocultan los momentos y no se programan tomas --}}
+                            <input type="hidden" :name="t.a_demanda ? `tratamientos[${i}][a_demanda]` : null" value="1">
+                            <div class="grid grid-cols-[1fr_auto] items-end gap-3">
+                                <div class="grid grid-cols-3 gap-3" x-show="!t.a_demanda">
+                                    @foreach (\App\Support\Momentos::MOMENTOS as $momento)
+                                        <div>
+                                            <label :for="`mom-{{ $momento }}-${t.uid}`" class="block text-sm font-semibold text-navy">{{ \App\Support\Momentos::etiqueta($momento) }}</label>
+                                            {{-- Se escribe de corrido ("1-0-0"): ver tecladoPauta en app.js. El valor se envía con punto decimal. --}}
+                                            <input :id="`mom-{{ $momento }}-${t.uid}`" type="text" inputmode="decimal" autocomplete="off" maxlength="4"
+                                                   pattern="(0|[1-9][0-9]?)([.,][05])?" title="{{ __('Las unidades van de media en media (0, 0,5, 1, 1,5…).') }}"
+                                                   class="campo tnum" x-model="t.momentos.{{ $momento }}" :disabled="t.a_demanda"
+                                                   @keydown="teclaPauta($event, t, '{{ $momento }}')" @focus="entrarPauta($event)" @mouseup="soltarPauta($event)">
+                                            <input type="hidden" :name="`tratamientos[${i}][momentos][{{ $momento }}]`" :value="t.a_demanda ? 0 : unidadesEnvio(t.momentos.{{ $momento }})">
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <label class="col-start-2 flex min-h-12 cursor-pointer items-center gap-2 font-semibold text-navy">
+                                    <input type="checkbox" class="size-5 shrink-0 accent-navy" x-model="t.a_demanda">
+                                    {{ __('A demanda') }}
+                                </label>
+                            </div>
+                        </fieldset>
+                    @else
+                    {{-- Registro: indicado a demanda por el profesional; sin horas ni alarmas --}}
+                    <template x-if="t.indicado && t.a_demanda">
+                        <div>
+                            <input type="hidden" :name="`tratamientos[${i}][unidad]`" :value="t.unidad">
+                            <input type="hidden" :name="`tratamientos[${i}][a_demanda]`" value="1">
+                            <div class="rounded-lg border border-borde bg-white px-4 py-3">
+                                <p class="text-sm font-semibold text-muted">{{ __('Pauta indicada por tu profesional') }}</p>
+                                <p class="mt-1 text-lg font-bold text-navy">{{ __('A demanda') }}</p>
+                                <p class="text-sm text-muted">{{ __('Sin horario fijo: registra cada toma desde «Registrar toma» cuando la uses.') }}</p>
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- Registro: pauta indicada por el profesional; el paciente elige la hora de cada momento --}}
+                    <template x-if="t.indicado && !t.a_demanda">
+                        <div class="space-y-3">
+                            <input type="hidden" :name="`tratamientos[${i}][unidad]`" :value="t.unidad">
+                            <template x-for="m in momentosDelDia" :key="m"><input type="hidden" :name="`tratamientos[${i}][momentos][${m}]`" :value="t.momentos[m]"></template>
+                            <div class="rounded-lg border border-borde bg-white px-4 py-3">
+                                <p class="text-sm font-semibold text-muted">{{ __('Pauta indicada por tu profesional') }}</p>
+                                <p class="mt-1 text-lg font-bold text-navy tnum" x-text="pautaCorta(t.momentos)"></p>
+                                <p class="text-sm text-muted">{{ __('Mañana - tarde - noche') }}</p>
+                            </div>
+                            <fieldset>
+                                <legend class="campo-label text-sm">{{ __('¿A qué hora la tomas?') }}</legend>
+                                <div class="space-y-2">
+                                    @foreach (\App\Support\Momentos::MOMENTOS as $momento)
+                                        <div class="grid grid-cols-[1fr_8rem] items-center gap-3" x-show="Number(t.momentos.{{ $momento }}) > 0">
+                                            <label :for="`hm-{{ $momento }}-${t.uid}`" class="font-semibold text-navy">
+                                                {{ \App\Support\Momentos::etiqueta($momento) }}
+                                                <span class="block text-sm font-normal text-muted" x-text="String(t.momentos.{{ $momento }}).replace('.', ',') + ' ' + (@js($unidades)[t.unidad] ?? t.unidad)"></span>
+                                            </label>
+                                            <input type="time" :id="`hm-{{ $momento }}-${t.uid}`" class="campo tnum"
+                                                   :name="Number(t.momentos.{{ $momento }}) > 0 ? `tratamientos[${i}][horas_momentos][{{ $momento }}]` : null"
+                                                   x-model="t.horas_momentos.{{ $momento }}">
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        </div>
+                    </template>
+
+                    {{-- Medicamento que configura el propio paciente: cantidad y horas libres --}}
+                    <template x-if="!t.indicado">
+                    <div class="space-y-4">
                     <div class="grid grid-cols-[6rem_1fr] gap-3">
                         <div>
                             <label :for="`cant-${t.uid}`" class="campo-label text-sm">{{ __('Cantidad') }}</label>
@@ -93,6 +182,9 @@
                         </div>
                         <button type="button" class="btn-texto text-sm" @click="t.horas.push('20:00')"><x-lucide-plus class="size-4" aria-hidden="true" />{{ __('Añadir hora') }}</button>
                     </div>
+                    </div>
+                    </template>
+                    @endif
 
                     <div>
                         <span class="campo-label text-sm" :id="`dias-${t.uid}`">{{ __('Días') }}</span>
@@ -123,9 +215,11 @@
         </template>
     </div>
 
-    <button type="button" class="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B8C2D0] font-semibold text-navy hover:bg-white" @click="tratamientos.push(nuevo())">
-        <x-lucide-plus class="size-5" aria-hidden="true" />{{ __('Añadir medicamento') }}
-    </button>
+    @unless ($unico)
+        <button type="button" class="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B8C2D0] font-semibold text-navy hover:bg-white" @click="tratamientos.push(nuevo())">
+            <x-lucide-plus class="size-5" aria-hidden="true" />{{ __('Añadir medicamento') }}
+        </button>
+    @endunless
 
     @if ($errors->any())
         <ul class="mt-3 space-y-1" role="alert">

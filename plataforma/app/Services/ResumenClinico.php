@@ -7,9 +7,11 @@ use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
 use App\Enums\NivelAdherencia;
 use App\Models\Paciente;
+use App\Models\Toma;
 use App\Models\TomaBarrera;
 use App\Models\Tratamiento;
 use App\Models\User;
+use App\Support\Momentos;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -91,6 +93,17 @@ class ResumenClinico
         $actual = $this->adherencia->porTratamiento($ids, $desde, $hasta);
         $esteMes = $this->adherencia->porTratamiento($ids, now()->startOfMonth(), now());
         $barreras = $this->barreras($ids);
+        // En el periodo de adherencia, aparte (no cuentan): tomas extra (otra toma de un momento ya tomado)
+        // y usos de los medicamentos a demanda.
+        $fueraDePauta = Toma::query()
+            ->whereIn('tratamiento_id', $ids)
+            ->where(fn (Builder $q): Builder => $q->where('extra', true)->orWhere('a_demanda', true))
+            ->where('estado', EstadoToma::Tomada)
+            ->whereBetween('programada_para', [$desde, now()])
+            ->selectRaw('tratamiento_id, SUM(extra) AS extras, SUM(a_demanda) AS usos')
+            ->groupBy('tratamiento_id')
+            ->get()
+            ->keyBy('tratamiento_id');
 
         $medicamentos = $tratamientos->map(fn (Tratamiento $t): array => [
             'tratamiento' => $t,
@@ -101,6 +114,9 @@ class ResumenClinico
             'inicio' => $this->inicio($t),
             'iniciacion' => $this->enIniciacion($t),
             'pauta' => $this->pautaAbreviada($t),
+            'extras' => (int) ($fueraDePauta[$t->id]->extras ?? 0),
+            'a_demanda' => (bool) $t->pautaVigente?->a_demanda,
+            'usos' => (int) ($fueraDePauta[$t->id]->usos ?? 0),
             'barrera' => $barreras->where('tratamiento_id', $t->id)->countBy('barrera_id')->sortDesc()->keys()
                 ->map(fn ($id) => $barreras->firstWhere('barrera_id', $id)?->barrera)->first(),
         ]);
@@ -128,7 +144,8 @@ class ResumenClinico
      */
     private function evolucion(Collection $ids): array
     {
-        $meses = collect(range(5, 0))->map(function (int $hace) use ($ids): array {
+        // 12 meses: la ficha deja elegir 3, 6 o 12.
+        $meses = collect(range(11, 0))->map(function (int $hace) use ($ids): array {
             $desde = now()->startOfMonth()->subMonthsNoOverflow($hace);
 
             return [
@@ -190,14 +207,17 @@ class ResumenClinico
      */
     private function pautaAbreviada(Tratamiento $tratamiento): string
     {
-        $franjas = [0, 0, 0];
+        $pauta = $tratamiento->pautaVigente;
 
-        foreach ($tratamiento->pautaVigente?->horas ?? [] as $hora) {
-            $h = (int) substr($hora, 0, 2);
-            $franjas[$h < 12 ? 0 : ($h < 17 ? 1 : 2)]++;
+        if ($pauta !== null) {
+            // La relación ya está cargada: evita otra consulta al derivar una pauta por horas.
+            $pauta->setRelation('tratamiento', $tratamiento);
+
+            return $pauta->corta();
         }
 
-        return implode('-', $franjas);
+        // Indicado por el profesional y aún no confirmado por el paciente.
+        return Momentos::corta($tratamiento->pauta_propuesta['momentos'] ?? null);
     }
 
     /**

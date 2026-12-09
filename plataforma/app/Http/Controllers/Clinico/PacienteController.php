@@ -13,6 +13,9 @@ use App\Models\Enfermedad;
 use App\Models\Paciente;
 use App\Services\Ajustes;
 use App\Services\CodigosPaciente;
+use App\Services\EdicionTratamientoClinico;
+use App\Services\InformeAsistente;
+use App\Services\RestablecimientoPin;
 use App\Services\ResumenClinico;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -35,9 +38,13 @@ class PacienteController extends Controller
     /**
      * Ficha del paciente. Cada acceso queda registrado en la auditoría (PRD §4.6).
      */
-    public function show(Request $request, Paciente $paciente, ResumenClinico $resumen, Ajustes $ajustes): View
+    public function show(Request $request, Paciente $paciente, ResumenClinico $resumen, Ajustes $ajustes, InformeAsistente $informe): View
     {
         Gate::authorize('view', $paciente);
+
+        $periodos = config('adhere.asistente.periodos_informe');
+        $periodo = in_array($request->integer('periodo'), $periodos, true) ? $request->integer('periodo') : config('adhere.asistente.periodo_informe');
+        $ficha = $resumen->ficha($paciente);
 
         AuditoriaAcceso::query()->create([
             'user_id' => $request->user()->id,
@@ -48,8 +55,17 @@ class PacienteController extends Controller
 
         return view('clinico.pacientes.show', [
             'paciente' => $paciente,
-            ...$resumen->ficha($paciente),
-            'intervenciones' => $paciente->intervenciones()->with('autor:id,name')->latest('fecha')->latest('id')->get(),
+            ...$ficha,
+            'informe' => $informe->generar($paciente, $periodo, $ficha['medicamentos']),
+            'periodos' => $periodos,
+            'periodoAdherencia' => $ajustes->entero('periodo_adherencia_dias'),
+            'ultimoCambioTratamiento' => AuditoriaAcceso::query()
+                ->where('paciente_id', $paciente->id)
+                ->where('accion', EdicionTratamientoClinico::ACCION_AUDITORIA)
+                ->with('usuario:id,name')
+                ->latest('id')
+                ->first(),
+            'intervenciones' => $paciente->intervenciones()->deProfesional()->with('autor:id,name')->latest('fecha')->latest('id')->get(),
             'notas' => $paciente->notasClinicas()->with('autor:id,name')->latest()->get(),
             'umbralBuena' => $ajustes->entero('umbral_buena'),
             'umbralMejorable' => $ajustes->entero('umbral_mejorable'),
@@ -92,6 +108,19 @@ class PacienteController extends Controller
     }
 
     /**
+     * Restablece el PIN de un paciente que lo olvidó. El PIN temporal se muestra una sola vez.
+     */
+    public function restablecerPin(Request $request, Paciente $paciente, RestablecimientoPin $restablecimiento): RedirectResponse
+    {
+        Gate::authorize('update', $paciente);
+        abort_unless($paciente->estado === EstadoPaciente::Activo, 404);
+
+        $pin = $restablecimiento->restablecer($paciente, $request->user(), $request->ip());
+
+        return redirect()->route('clinico.pacientes.show', $paciente)->with('pinTemporal', $pin);
+    }
+
+    /**
      * Código libre para el modal "Nuevo paciente" (botón de regenerar).
      */
     public function codigo(Request $request, CodigosPaciente $codigos): JsonResponse
@@ -116,10 +145,11 @@ class PacienteController extends Controller
 
         $mensaje = __('Paciente :codigo creado. Entrégale el código para que se registre en la app.', ['codigo' => $paciente->codigo]);
 
+        // Tras el alta se ofrecen "Imprimir" y "Compartir" para entregar el código.
         if ($request->validated('carga') === 'medico') {
-            return redirect()->route('clinico.pacientes.tratamiento.edit', $paciente)->with('estado', $mensaje);
+            return redirect()->route('clinico.pacientes.tratamiento.edit', $paciente)->with('estado', $mensaje)->with('paciente_creado', $paciente->codigo);
         }
 
-        return redirect()->route('clinico.pacientes.index')->with('estado', $mensaje);
+        return redirect()->route('clinico.pacientes.index')->with('estado', $mensaje)->with('paciente_creado', $paciente->codigo);
     }
 }

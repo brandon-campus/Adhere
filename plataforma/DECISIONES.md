@@ -53,7 +53,46 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 - Las tomas se generan al terminar el registro, desde ese momento hasta el horizonte de 7 días; no se crean tomas de horas ya pasadas.
 
 ### Registro de tomas
-- **Se puede registrar** una toma pendiente o vencida sin registro (toma tardía), hasta 2 horas antes de su hora (`minutos_adelanto_registro`). La pantalla solo ofrece esas; las demás muestran "Desde las HH:MM".
+- **Pauta Mañana · Tarde · Noche (pedido de la clienta, 27/11):** el profesional ya no indica horas, sino unidades por momento del día ("1-0-1"; admite 0, 0,5, 1, 2…, y al menos un momento con dosis). La hora la elige el paciente.
+  - **Datos:**
+    - `pautas.momentos` (`{manana: {cantidad, hora}, ...}`, solo los momentos con dosis; `null` = pauta por horas). `horas` sigue guardando las horas elegidas, porque la usan los avisos.
+    - `tomas.cantidad`: unidades de esa toma. Si está vacía, vale la del tratamiento.
+    - `tratamientos.pauta_propuesta` guarda `momentos` (sin horas), días y duración. En una pauta por momentos, `tratamientos.cantidad` es solo de referencia (la mayor).
+  - **Panel clínico:**
+    - En el alta y en "Editar tratamiento indicado", tres campos Mañana / Tarde / Noche más la unidad.
+    - La ficha muestra la forma corta en "Detalle de medicación". En una pauta por horas, se deriva de sus horas.
+  - **Registro del paciente:**
+    - Lo indicado por el profesional muestra la pauta y una hora por momento con dosis, con 09:00, 15:00 y 21:00 propuestas.
+    - El paciente no cambia las unidades (decisión: lo ve, elige las horas y puede quitar el medicamento). Elegir otra hora no genera la alerta "Cambios al registrarse"; cambiar días, duración o quitarlo, sí.
+    - Lo que añade el propio paciente sigue con cantidad y horas libres.
+  - **Tratamiento → "Modificar alarmas":** con pauta por momentos, una hora por momento. Se conservan las unidades del profesional y no se aceptan horas libres. Dos momentos no pueden tener la misma hora.
+  - **Tomas:** una por momento, a la hora del paciente y con las unidades de ese momento. El inventario descuenta las unidades de cada toma (redondeando hacia arriba: 0,5 descuenta 1, porque se guarda en unidades enteras).
+  - **Migración** (`ConversionPautasAMomentos`, no borra tomas):
+    - Las pautas vigentes por horas pasan a momentos si cada hora cae en un momento distinto (antes de las 13:00 mañana, de 13:00 a 19:59 tarde, desde las 20:00 noche). Conservan hora y cantidad, así que sus tomas no cambian.
+    - Si dos horas caen en el mismo momento, la pauta se queda por horas.
+    - Las propuestas del profesional pasan de horas a unidades por momento.
+    - Esto convierte también las pautas que el paciente había configurado él solo, porque hasta ahora no se guardaba quién las había creado. A partir de ahora, sus "Modificar alarmas" piden una hora por momento.
+- **El profesional edita el tratamiento de un paciente registrado (pedido de la clienta, 27/11):** botón "Editar tratamiento" en la ficha, solo para el profesional del paciente (`PacientePolicy::update`). Para un paciente pendiente sigue el "Tratamiento indicado".
+  - **Qué se puede hacer:**
+    - Añadir medicamentos de la biblioteca con su pauta Mañana / Tarde / Noche.
+    - Cambiar las unidades por momento, la unidad, los días o la duración de uno existente (sin cambiar el fármaco).
+    - Suspender medicamentos: al quitarlos del formulario se pide confirmación, quedan con `activo = false` y no se borran.
+  - **Al guardar** (`EdicionTratamientoClinico`): si un medicamento no cambió, no se toca. Si cambió, su pauta se reemplaza (la anterior queda como histórico) y solo se regeneran las tomas futuras pendientes. Las tomas registradas y las pasadas no se tocan. Al cambiar la pauta, la duración se vuelve a contar desde ese día.
+  - **Horas:**
+    - Se conserva la hora que el paciente ya tenía en cada momento.
+    - Un medicamento nuevo, o un momento nuevo (por ejemplo, añadir "tarde"), toma la hora por defecto y la pauta queda con `horas_por_confirmar`.
+    - El paciente ve en Inicio "Tu profesional ha actualizado X. Elige a qué hora la tomas", que abre "Modificar alarmas". Al guardar sus horas, el aviso desaparece.
+    - Mientras tanto, las tomas y los avisos se generan con las horas por defecto (09:00, 15:00 y 21:00), para no perder dosis.
+  - **Auditoría:** cada guardado con cambios crea una fila en `auditoria_accesos` (`accion = editar_tratamiento`) con quién, cuándo e IP.
+    - La columna nueva `detalle` guarda los medicamentos añadidos, los modificados (antes → después) y los suspendidos.
+    - La ficha muestra "Última modificación: fecha por nombre".
+    - Si no hubo cambios, no se audita nada.
+- **Registro a cualquier hora (pedido de la clienta, 27/11):** la hora programada sirve para la alarma, no para impedir el registro.
+  - Se puede registrar cualquier toma pendiente o vencida sin registrar del día. "Registrar toma" ofrece todas las pendientes de hoy, ordenadas por hora.
+  - El servidor solo rechaza las tomas de días siguientes ("Esta toma es de otro día"). Las pasadas se siguen aceptando para "He olvidado una toma".
+  - **Aviso que no bloquea:** si la diferencia con la hora programada supera `minutos_aviso_hora_habitual` (120 min, antes o después), al pulsar "Sí" en "¿Tomaste…?" aparece "Tu hora habitual es a las HH:MM. ¿Quieres registrarla ahora?", con "Sí, registrar" y "Cancelar".
+  - El aviso se calcula en el navegador con la hora actual, así que sigue siendo correcto aunque la pantalla lleve rato abierta.
+  - El control de duplicados (mismo medicamento hace menos de 30 min) se mantiene.
 - **Duplicados:** si ya hay otra toma del mismo medicamento marcada como tomada en los últimos 30 minutos, se pide confirmación.
 - **Inventario:** cada toma registrada descuenta la cantidad por toma (redondeada hacia arriba).
 - **Barreras:** vista sencilla = máximo 6 opciones marcadas para esa vista y sin texto libre; vista completa = catálogo entero + "Otro motivo" (cifrado). La toma de otro paciente responde 404, incluso antes de validar.
@@ -130,21 +169,54 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
   - Escribir "simular error" fuerza el estado de error, para enseñarlo en la demo.
   - Con el driver `mock`, la pantalla muestra la franja "Respuestas simuladas (prototipo)".
   - El agente real (Bloque 5) implementará el mismo contrato.
-- **Driver `webhook` (18/11, pedido para conectar con n8n):** `ProveedorWebhook` envía cada pregunta por POST a `ASSISTANT_WEBHOOK_URL` y espera la respuesta en la misma petición (por defecto hasta 60 s, `ASSISTANT_WEBHOOK_TIMEOUT`).
-  - **Se envía:** `pregunta`, `idioma`, `paciente` (código seudónimo, nunca el nombre), `conversacion_id`, `medicamentos` (nombre y principio activo) e `historial` (rol y contenido).
-  - **Se acepta:** un JSON con el texto en `respuesta`, `output`, `text`, `message` o `mensaje` (también como lista de ítems, al estilo n8n) o texto plano. `fuentes` es opcional: lista de textos o de `{documento, extracto}`.
-  - **Sin reintentos automáticos**, para no ejecutar el flujo dos veces. Un error, un tiempo agotado o una respuesta sin texto muestran el mensaje amable con Reintentar.
-  - **Las señales de alarma se siguen resolviendo en Laravel**, antes de llamar al webhook.
+- **Driver `webhook` (n8n):** `ProveedorWebhook` envía cada pregunta por POST a `N8N_ASISTENTE_WEBHOOK_URL` y espera la respuesta en la misma petición (por defecto hasta 60 s, `ASSISTANT_WEBHOOK_TIMEOUT`). Contrato desde el 25/11:
+  - **Se envía solo:** `pregunta`, `conversacion_id`, `medicamentos` (`nombre`, `principio_activo`) e `idioma`.
+    - No se envía el código del paciente, ni su nombre, ni su teléfono, ni el historial: n8n guarda la memoria por `conversacion_id`.
+  - **Respuesta obligatoria:** JSON con `respuesta` (texto no vacío) y `alarma` (booleano). Si llega como una lista de un solo ítem, se usa ese ítem.
+    - Opcionales: `barreras` (`[{dimension, subbarrera, medicamento|null}]`), `intervencion`, `recomendacion_profesional` y `fuentes`.
+  - **Cualquier otra respuesta es un error:** formato inválido (como el `{"message":"Workflow was started"}` que llegó a guardarse antes), error HTTP o tiempo agotado.
+    - El paciente ve "Ahora no puedo responderte. Inténtalo de nuevo o consúltalo con tu profesional sanitario." y no se guarda nada.
+  - **Log sin contenido:** se registra solo el tipo de error, el código HTTP, el id de conversación y el id del paciente, sin traza. En este PHP, `zend.exception_ignore_args=Off` haría que la traza incluyera la pregunta como argumento.
+  - **Al paciente solo le llega `respuesta`** (y `fuentes`). Las barreras, la intervención y la recomendación nunca salen hacia su navegador.
+  - **Sin reintentos automáticos**, para no ejecutar el flujo dos veces.
+  - **Alarma:**
+    - Las palabras de alarma configuradas se siguen resolviendo en Laravel antes de llamar a n8n, con el texto de la configuración.
+    - Si n8n devuelve `alarma: true`, se muestra **su** `respuesta` como aviso urgente, con "Llamar al 112". Esto cambia la regla anterior de que ese texto nunca salía del modelo.
+
+### Detecciones del asistente e informe clínico (25/11/2026)
+
+- **Qué se guarda:** por cada respuesta válida y en la misma transacción que los mensajes (`RegistroDeteccionesAsistente`):
+  - **Barreras:** tabla nueva `barreras_detectadas`.
+    - Guarda `dimension`, `subbarrera`, `recomendacion` y `estado` (`pendiente` \| `confirmada` \| `descartada`), con enlace al mensaje, al tratamiento y al catálogo. **No guarda la frase del paciente.**
+    - **Medicamento:** se busca un tratamiento activo cuyo nombre comercial o principio activo coincida, sin mayúsculas ni acentos (también si el texto lo contiene, p. ej. "Enalapril 10 mg").
+    - Sin medicamento y con un solo tratamiento activo, se asigna a ese. Si no, queda en `null`.
+    - **Catálogo:** la `subbarrera` se compara con el texto en castellano o el `slug` de `barreras`. Si no coincide, `barrera_id` queda en `null` y la ficha la marca como "Fuera del catálogo".
+  - **Intervención:** se reutiliza la tabla `intervenciones`, con migración.
+    - `origen` (`profesional` \| `asistente`), `tratamiento_id` y `user_id` pasa a nullable, porque las del asistente no tienen autor.
+    - "Intervenciones realizadas" de la ficha y el "revisado hoy" de la lista solo cuentan las del profesional.
+    - El medicamento de la intervención es el de la primera barrera, o el único tratamiento activo.
+  - **Alerta de urgencia:** solo con `ASISTENTE_ALERTA_URGENCIA=true` [A CONFIRMAR con la clienta; por defecto `false`].
+    - Tipo nuevo `urgencia` en `alertas`, una por mensaje. No la toca el recálculo horario.
+    - El abandono de la medicación no genera alerta (decisión de la clienta): queda solo como barrera.
+- **Informe en la ficha** (`InformeAsistente`, sección "Informe del asistente"; solo médico del paciente y superadmin, vía `PacientePolicy`):
+  - **Tabla por medicamento activo:** el mismo semáforo de la ficha (con su periodo configurado) y las barreras del periodo agrupadas, p. ej. "Olvido (x3) · Paciente". Hay una fila "Sin medicamento identificado".
+  - **"Intervenciones de Adhere"** del periodo, de la más reciente a la más antigua.
+  - **"Sugerencias":** la misma subbarrera (y medicamento) detectada `ASISTENTE_SUGERENCIA_MIN_VECES` (2) o más veces en `ASISTENTE_SUGERENCIA_DIAS` (30) [A CONFIRMAR].
+    - El texto es la `recomendacion` más reciente de esa barrera. Es independiente del filtro de periodo.
+    - Las descartadas no cuentan, ni aquí ni en la tabla.
+  - **Revisión:** Confirmar, Descartar y Deshacer (vuelve a pendiente) sobre cada detección.
+  - **Filtro de periodo:** 7, 30 o 90 días (`?periodo=`; 30 por defecto).
+  - **El médico nunca ve la frase del paciente ni la conversación:** el informe no lee `mensajes_asistente`.
+- **Proveedor simulado:** si el paciente habla de olvidos, devuelve una barrera "Olvido" de demostración con intervención y recomendación, para enseñar el informe sin n8n.
 - **`ASSISTANT_ENABLED` no se toca todavía:** la pestaña aparece porque existe la ruta `paciente.asistente`. Cuando llegue el agente real hay que decidir si el flag oculta la pestaña o solo desactiva el agente.
 - **Señales de alarma:** se detectan antes de llamar al proveedor (`palabras_alarma`, sin distinguir mayúsculas ni tildes y comparando palabras completas).
   - La respuesta es el ajuste nuevo **`mensaje_alarma`** (Configuración → "Asistente: señales de alarma"), con un botón "Llamar al 112". Nunca sale del modelo.
   - Si el ajuste está vacío, se usa un texto por defecto traducido. Si el superadmin escribe uno, se muestra tal cual en todos los idiomas.
-- **Conversaciones (25/11):** el paciente puede empezar una **conversación nueva** y volver a abrir las **anteriores**, como en otros chats, pero sin barra lateral de chats, para no complicar la pantalla a pacientes mayores.
-  - **"Nueva"** solo aparece si la conversación abierta tiene mensajes, y si ya hay una vacía, se reutiliza.
-  - **"Anteriores"** abre una hoja con las últimas 20, con su primera pregunta y la fecha. Se reabren con `?c=id`.
-  - Por defecto se abre la de actividad más reciente. Nada se borra.
-  - El `conversacion_id` llega al webhook desde el primer mensaje, así que el agente de n8n puede usarlo como clave de memoria: una conversación nueva empieza sin contexto.
-- **Persistencia:** al abrir una conversación se cargan sus últimos 30 mensajes. La pregunta solo se guarda junto con su respuesta: si el proveedor falla, no queda nada a medias y el reintento no duplica mensajes. En el navegador, lo escrito (o el chip tocado) vuelve al campo de texto.
+- **Una sola conversación por paciente (07/12, reemplaza las conversaciones múltiples del 25/11):** ya no hay "Nueva" ni "Anteriores".
+  - Una migración unificó las conversaciones de cada paciente en la más reciente (la que ya conocía n8n), sin borrar mensajes. Un índice único impide crear otra.
+  - El `conversacion_id` que llega al webhook es siempre el de esa conversación; el navegador ya no lo envía.
+  - Al abrir se ven los últimos 30 mensajes y "Ver mensajes anteriores" carga los 30 previos (`GET /paciente/asistente/mensajes?antes={id}`).
+- **Persistencia:** el proveedor recibe como contexto los últimos 30 mensajes. La pregunta solo se guarda junto con su respuesta: si el proveedor falla, no queda nada a medias y el reintento no duplica mensajes. En el navegador, lo escrito (o el chip tocado) vuelve al campo de texto.
 - **Chips:** van en el pie fijo, encima del campo de texto: en móvil se desplazan en horizontal y en escritorio pasan a varias líneas. Se ocultan mientras el asistente responde.
   - Lo que se envía siempre nombra el medicamento ("¿Cómo se toma Enalapril?"), para que la pregunta se entienda sola en el historial y para el modelo.
   - Con un solo medicamento, la etiqueta es corta ("¿Cómo se toma?") y el lector de pantalla lee el texto completo. Con varios, la etiqueta muestra el texto completo.
@@ -158,18 +230,45 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
   - En escritorio, Intro envía y Mayús+Intro hace salto de línea; en pantallas táctiles, Intro siempre hace salto de línea.
   - Las animaciones y el desplazamiento suave respetan `prefers-reduced-motion`.
 
+## Entrega de credenciales y códigos (27/11/2026)
+
+- **Credenciales de un profesional** (superadmin): al crear un profesional y en "Nueva contraseña temporal", la notificación con la contraseña trae el botón **Imprimir**.
+  - La hoja lleva nombre, enlace de acceso, usuario, contraseña temporal y el aviso de cambiarla al entrar.
+  - La contraseña nunca va en la URL: se guarda cifrada en la sesión del superadmin bajo un token aleatorio, durante 15 minutos.
+  - La ruta es `clinico/impresion/credenciales/{token}` y solo la abre el superadmin.
+- **Invitación por correo** (en lugar de enviar la contraseña): enlace de un solo uso que caduca en 72 horas y lleva a "Crea tu contraseña" (`clinico/invitacion/{token}`).
+  - Usa el broker de contraseñas `invitaciones` (tabla `password_reset_tokens`): una invitación nueva reemplaza a la anterior y el token se borra al usarlo.
+  - Al crear la contraseña, `debe_cambiar_password` pasa a falso. Una cuenta bloqueada o dada de baja no puede usar el enlace.
+  - Se ofrece como acción "Enviar invitación por correo" en la lista de profesionales, y como interruptor al crear uno.
+  - Solo aparece si la app tiene correo de verdad (`App\Support\Correo::disponible()`: mailer distinto de `log`/`array` y con remitente). En local (`MAIL_MAILER=log`) no se ve.
+- **Código de un paciente** (panel clínico): tras el alta (en el aviso "Paciente creado") y en la ficha de un paciente pendiente aparecen **Imprimir** y **Compartir**.
+  - La hoja lleva el código, el enlace de la app, los pasos para registrarse y una línea para escribir el nombre a mano.
+  - "Compartir" usa el menú de compartir del móvil (Web Share API). En escritorio pasa a ser "Copiar mensaje", con un texto listo para WhatsApp o correo. Si el navegador no deja copiar, muestra el texto para copiarlo a mano.
+  - Los pasos y el mensaje salen de `MensajeRegistroPaciente`, así que la hoja y el mensaje dicen lo mismo.
+- **Sin datos de salud:** ninguna hoja ni mensaje incluye enfermedad ni medicación.
+- **Enlaces:** se generan con `APP_URL`. En producción tiene que ser la URL pública con HTTPS.
+
+## Restablecimiento del PIN del paciente (09/12/2026)
+
+- El médico del paciente (policy `update`) restablece el PIN desde la ficha: `POST clinico/pacientes/{codigo}/pin`, solo pacientes activos. Lo hace `App\Services\RestablecimientoPin`.
+- Se genera un PIN temporal (`random_int`) y se marca `pacientes.debe_cambiar_pin`. No se deja la cuenta sin PIN, porque los códigos son cortos y cualquiera podría reclamarla.
+- Se borran `dispositivo_token_hash` y las suscripciones push: el móvil vinculado puede ser el que se perdió.
+- El PIN temporal solo viaja en el flash de la sesión del médico y se muestra una vez.
+- El middleware `pin.cambiado` (`ExigirCambioPin`) manda al paciente a `paciente/cambiar-pin` hasta que elija uno nuevo; solo deja pasar esas rutas y "salir".
+- Auditoría: acción `restablecer_pin`.
+
 ## Puntos [A CONFIRMAR] y valor por defecto aplicado
 
 | Punto | Valor aplicado | Dónde se cambia |
 |-------|----------------|-----------------|
-| Umbrales del semáforo | **Óptima ≥ 85 %, Moderada 70–84 %, Baja < 70 %** (los del prototipo actualizado; el PRD decía 90/80) | Configuración (`umbral_buena`, `umbral_mejorable`) |
+| Umbrales del semáforo | **Óptima ≥ 80 %, Moderada 70–79 %, Baja < 70 %** (pedido de la clienta, 27/11; antes 85/70 y en el PRD 90/80). Una migración actualiza los valores ya guardados | Configuración (`umbral_buena`, `umbral_mejorable`) |
 | Fase del tratamiento | Primeros 90 días desde el inicio = Iniciación (en la lista: "Implantación"); después, Implementación ("Cumplimiento") | `dias_fase_iniciacion` |
 | Días sin registro para alerta | 3 | `dias_sin_registro_alerta` |
 | Aviso de inventario bajo | 5 días | `dias_aviso_inventario` |
 | Ventana de duplicados | 30 minutos | `ventana_duplicados_minutos` |
 | Plazo de conservación | 5 meses | `retencion_meses` |
 | Teléfono del paciente | Desactivado | `telefono_habilitado` |
-| Mecanismo de recuperación | Código + PIN de 4 dígitos (con hash) | — |
+| Mecanismo de recuperación | Código + PIN de 4 dígitos (con hash). Si lo olvida, su médico lo restablece con un PIN temporal | — |
 | Tipos de notificación | `toma` = aviso en cada horario; `diaria`/`semanal`/`quincenal` = recordatorio resumen con esa frecuencia | Pendiente de confirmar con la clienta |
 | 2FA para el personal | No activado todavía | Bloque 6 |
 | Proveedor de LLM y hosting UE | Sin definir; el asistente queda tras `ASSISTANT_ENABLED=false` | `.env` |

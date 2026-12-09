@@ -26,7 +26,7 @@
     </form>
 
     <div class="mt-8 rounded-card border border-borde bg-white p-4 text-muted">
-        <p>{{ __('¿No recuerdas el PIN? Pide a tu profesional sanitario que genere un código nuevo.') }}</p>
+        <p>{{ __('¿No recuerdas el PIN? Pide a tu profesional sanitario que lo restablezca: te dará un PIN temporal para entrar y luego elegirás uno nuevo.') }}</p>
         <p class="mt-2">{{ __('Tu nombre no se recupera, porque solo se guardaba en el móvil anterior. Podrás escribirlo de nuevo en Mi perfil.') }}</p>
     </div>
 </x-layouts.paciente>

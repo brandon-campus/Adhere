@@ -102,6 +102,9 @@ class MetricasAdministracion
         $hoy = CarbonImmutable::instance($ahora ?? now());
 
         $conteo = Toma::query()
+            // Solo las programadas: las tomas a demanda y las extra no forman parte del plan del día.
+            ->where('a_demanda', false)
+            ->where('extra', false)
             ->whereBetween('programada_para', [$hoy->startOfDay(), $hoy->endOfDay()])
             ->selectRaw('estado, COUNT(*) AS total')
             ->groupBy('estado')
@@ -119,6 +122,9 @@ class MetricasAdministracion
     {
         return Toma::query()
             ->join('tratamientos', 'tratamientos.id', '=', 'tomas.tratamiento_id')
+            ->where('tomas.a_demanda', false)
+            ->where('tomas.extra', false)
+            ->where('tratamientos.seguimiento_app', true)
             ->whereBetween('tomas.programada_para', [$desde, $hasta])
             ->whereIn('tomas.estado', [EstadoToma::Tomada, EstadoToma::NoTomada, EstadoToma::SinRegistro]);
     }

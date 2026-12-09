@@ -4,7 +4,6 @@ namespace App\Services\Asistente;
 
 use App\Exceptions\AsistenteNoDisponibleException;
 use App\Models\ConversacionAsistente;
-use App\Models\MensajeAsistente;
 use App\Models\Paciente;
 use App\Models\Tratamiento;
 use Illuminate\Http\Client\ConnectionException;
@@ -12,26 +11,22 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 /**
- * Proveedor externo por webhook (driver "webhook", p. ej. un flujo de n8n).
- * Envía la pregunta por POST y espera la respuesta en la misma petición.
+ * Asistente de Adhere en n8n (driver "webhook"). Envía la pregunta por POST y espera la respuesta.
  *
- * Datos enviados (nunca el nombre del paciente, que no existe en el servidor):
- * pregunta, idioma, código seudónimo del paciente, id de conversación (siempre presente, también en el
- * primer mensaje; sirve como clave de memoria del agente), medicamentos activos e historial reciente.
+ * Petición (solo esto; ni código, ni nombre, ni teléfono, ni historial: n8n guarda la memoria por conversación):
+ *   { pregunta, conversacion_id, medicamentos: [{nombre, principio_activo}], idioma }
  *
- * Respuesta aceptada: JSON con el texto en `respuesta`, `output`, `text`, `message` o `mensaje`
- * (también dentro de una lista, como devuelve n8n por defecto), o texto plano.
- * Opcional: `fuentes` como lista de textos o de objetos {documento, extracto}.
+ * Respuesta obligatoria: JSON con `respuesta` (texto no vacío) y `alarma` (booleano).
+ * Opcional: `barreras` [{dimension, subbarrera, medicamento|null}], `intervencion`, `recomendacion_profesional`, `fuentes`.
+ * Cualquier otra cosa (p. ej. "Workflow was started") se trata como error: no se guarda nada.
+ *
+ * Los errores se registran sin el contenido del mensaje del paciente ni el cuerpo de la respuesta.
  */
 class ProveedorWebhook implements ProveedorAsistente
 {
-    /**
-     * @var list<string>
-     */
-    private const CAMPOS_TEXTO = ['respuesta', 'output', 'text', 'message', 'mensaje'];
-
     public function __construct(
         private string $url,
         private int $segundosEspera,
@@ -39,7 +34,7 @@ class ProveedorWebhook implements ProveedorAsistente
 
     public function responder(Paciente $paciente, ConversacionAsistente $conversacion, string $pregunta, Collection $historial): RespuestaAsistente
     {
-        // El flujo (p. ej. un agente con LLM) puede tardar más que el max_execution_time de PHP (30 s por defecto).
+        // El flujo (un agente con LLM) puede tardar más que el max_execution_time de PHP (30 s por defecto).
         set_time_limit($this->segundosEspera + 15);
 
         try {
@@ -49,11 +44,9 @@ class ProveedorWebhook implements ProveedorAsistente
                 ->acceptJson()
                 ->post($this->url, [
                     'pregunta' => $pregunta,
-                    'idioma' => app()->getLocale(),
-                    'paciente' => $paciente->codigo,
                     'conversacion_id' => $conversacion->id,
                     'medicamentos' => $paciente->tratamientos()
-                        ->where('activo', true)
+                        ->enSeguimiento()
                         ->whereHas('farmaco')
                         ->with('farmaco')
                         ->get()
@@ -63,17 +56,17 @@ class ProveedorWebhook implements ProveedorAsistente
                         ])
                         ->values()
                         ->all(),
-                    'historial' => $historial
-                        ->map(fn (MensajeAsistente $m): array => ['rol' => $m->rol, 'contenido' => $m->contenido])
-                        ->values()
-                        ->all(),
+                    'idioma' => app()->getLocale(),
                 ])
                 ->throw();
-        } catch (ConnectionException|RequestException $e) {
-            throw new AsistenteNoDisponibleException('El webhook del asistente no respondió: '.$e->getMessage(), previous: $e);
+        } catch (RequestException $e) {
+            // Sin `previous`: el mensaje original incluye el cuerpo de la respuesta.
+            throw new AsistenteNoDisponibleException("Webhook del asistente: error HTTP {$e->response->status()} (conversación {$conversacion->id}).");
+        } catch (ConnectionException) {
+            throw new AsistenteNoDisponibleException("Webhook del asistente: sin conexión o tiempo agotado tras {$this->segundosEspera} s (conversación {$conversacion->id}).");
         }
 
-        return $this->interpretar($respuesta);
+        return $this->interpretar($respuesta, $conversacion);
     }
 
     public function esSimulado(): bool
@@ -81,30 +74,54 @@ class ProveedorWebhook implements ProveedorAsistente
         return false;
     }
 
-    private function interpretar(Response $respuesta): RespuestaAsistente
+    private function interpretar(Response $respuesta, ConversacionAsistente $conversacion): RespuestaAsistente
     {
         $datos = $respuesta->json();
 
-        if (! is_array($datos)) {
-            $texto = trim($respuesta->body());
-
-            return filled($texto) ? new RespuestaAsistente($texto) : throw new AsistenteNoDisponibleException('El webhook del asistente devolvió una respuesta vacía.');
-        }
-
-        // n8n devuelve a menudo una lista de ítems: se usa el primero.
-        if (array_is_list($datos) && is_array($datos[0] ?? null)) {
+        // n8n puede devolver una lista con un único ítem.
+        if (is_array($datos) && array_is_list($datos) && count($datos) === 1 && is_array($datos[0])) {
             $datos = $datos[0];
         }
 
-        $texto = collect(self::CAMPOS_TEXTO)
-            ->map(fn (string $campo): mixed => $datos[$campo] ?? null)
-            ->first(fn (mixed $valor): bool => is_string($valor) && filled(trim($valor)));
+        $texto = is_array($datos) ? ($datos['respuesta'] ?? null) : null;
 
-        if ($texto === null) {
-            throw new AsistenteNoDisponibleException('El webhook del asistente no devolvió texto en ninguno de los campos esperados.');
+        if (! is_string($texto) || blank(trim($texto)) || ! is_bool($datos['alarma'] ?? null)) {
+            throw new AsistenteNoDisponibleException("Webhook del asistente: respuesta con formato inválido (conversación {$conversacion->id}).");
         }
 
-        return new RespuestaAsistente(trim($texto), $this->fuentes($datos['fuentes'] ?? []));
+        return new RespuestaAsistente(
+            texto: trim($texto),
+            fuentes: $this->fuentes($datos['fuentes'] ?? []),
+            barreras: $this->barreras($datos['barreras'] ?? []),
+            intervencion: $this->textoOpcional($datos['intervencion'] ?? null),
+            recomendacionProfesional: $this->textoOpcional($datos['recomendacion_profesional'] ?? null),
+            alarma: $datos['alarma'],
+        );
+    }
+
+    /**
+     * Barreras bien formadas (las demás se ignoran sin invalidar la respuesta).
+     *
+     * @return list<array{dimension: string, subbarrera: string, medicamento: string|null}>
+     */
+    private function barreras(mixed $barreras): array
+    {
+        return collect(is_array($barreras) ? $barreras : [])
+            ->filter(fn (mixed $b): bool => is_array($b)
+                && is_string($b['dimension'] ?? null) && filled(trim($b['dimension']))
+                && is_string($b['subbarrera'] ?? null) && filled(trim($b['subbarrera'])))
+            ->map(fn (array $b): array => [
+                'dimension' => Str::limit(trim($b['dimension']), 60, ''),
+                'subbarrera' => Str::limit(trim($b['subbarrera']), 120, ''),
+                'medicamento' => $this->textoOpcional($b['medicamento'] ?? null),
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function textoOpcional(mixed $valor): ?string
+    {
+        return is_string($valor) && filled(trim($valor)) ? trim($valor) : null;
     }
 
     /**

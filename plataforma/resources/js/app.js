@@ -22,30 +22,184 @@ const guardarPrefs = (cambios) => {
 const normalizar = (texto) => (texto || '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
 
 let contador = 0;
-const nuevoTratamiento = (datos = {}) => ({
-    uid: ++contador,
-    farmaco_id: datos.farmaco_id ? Number(datos.farmaco_id) : null,
-    nombre_libre: datos.nombre_libre || '',
-    pendiente: Boolean(datos.nombre_libre),
-    q: '',
-    cantidad: datos.cantidad ?? 1,
-    unidad: datos.unidad || 'comprimido',
-    horas: datos.horas?.length ? [...datos.horas] : ['08:00'],
-    dias: datos.dias?.length ? datos.dias.map(Number) : [1, 2, 3, 4, 5, 6, 7],
-    duracion_valor: datos.duracion_valor ?? '',
-    duracion_unidad: datos.duracion_unidad || 'indefinido',
+const MOMENTOS = ['manana', 'tarde', 'noche'];
+const HORAS_MOMENTOS = { manana: '09:00', tarde: '15:00', noche: '21:00' };
+
+/** Unidades por momento con las tres claves; null si no hay ninguna dosis. */
+const leerMomentos = (momentos) => {
+    if (!momentos) return null;
+    const valores = Object.fromEntries(MOMENTOS.map((m) => {
+        const v = momentos[m];
+        return [m, Number(typeof v === 'object' && v !== null ? v.cantidad : v) || 0];
+    }));
+    return Object.values(valores).some((v) => v > 0) ? valores : null;
+};
+
+/**
+ * Un medicamento del editor. Con `porMomentos` (profesional) se indica la pauta Mañana · Tarde · Noche;
+ * en el registro del paciente, un medicamento con `momentos` viene indicado por el profesional:
+ * el paciente ve la pauta y elige la hora de cada momento.
+ */
+const nuevoTratamiento = (datos = {}, { porMomentos = false } = {}) => {
+    const momentos = leerMomentos(datos.momentos);
+    // A demanda (sin pauta fija): llega como true, 1 o "1" (old input).
+    const aDemanda = [true, 1, '1', 'true'].includes(datos.a_demanda);
+
+    return {
+        uid: ++contador,
+        // Medicamento en curso (edición del profesional): no se cambia el fármaco y quitarlo lo suspende.
+        tratamiento_id: datos.tratamiento_id ? Number(datos.tratamiento_id) : null,
+        nombre: datos.nombre || '',
+        farmaco_id: datos.farmaco_id ? Number(datos.farmaco_id) : null,
+        nombre_libre: datos.nombre_libre || '',
+        pendiente: Boolean(datos.nombre_libre),
+        q: '',
+        cantidad: datos.cantidad ?? 1,
+        unidad: datos.unidad || 'comprimido',
+        horas: datos.horas?.length ? [...datos.horas] : ['08:00'],
+        momentos: porMomentos
+            // Profesional: casillas de texto con coma decimal ("0,5").
+            ? Object.fromEntries(Object.entries(momentos ?? { manana: 1, tarde: 0, noche: 0 }).map(([m, v]) => [m, String(v).replace('.', ',')]))
+            : momentos,
+        a_demanda: aDemanda,
+        indicado: (Boolean(momentos) || aDemanda) && !porMomentos,
+        horas_momentos: { ...HORAS_MOMENTOS, ...(datos.horas_momentos || {}) },
+        dias: datos.dias?.length ? datos.dias.map(Number) : [1, 2, 3, 4, 5, 6, 7],
+        duracion_valor: datos.duracion_valor ?? '',
+        duracion_unidad: datos.duracion_unidad || 'indefinido',
+    };
+};
+
+/** Unidades de un momento; el profesional puede escribir "0,5" o "0.5". */
+const unidades = (valor) => Number(String(valor ?? '').replace(',', '.')) || 0;
+
+/** "1-0-0,5" */
+const pautaCorta = (momentos) => MOMENTOS.map((m) => String(unidades(momentos?.[m])).replace('.', ',')).join('-');
+
+/**
+ * Escritura de corrido de la pauta del profesional ("1-0-0"): al escribir un número entero el foco
+ * pasa solo al momento siguiente; si lo siguiente es una coma o un punto, vuelve al anterior para
+ * completar la fracción ("0,5") y salta al terminarla. "-", "/" o espacio también pasan al siguiente,
+ * Retroceso en una casilla vacía vuelve a la anterior y al entrar en una casilla se selecciona su contenido.
+ */
+const tecladoPauta = () => ({
+    // Salto automático aún sin tocar: { desde, hacia } (campos). Se anula en cuanto el foco cambia por otra vía.
+    saltoPauta: null,
+    sinSeleccionar: false,
+    recienEnfocado: false,
+
+    campoPauta(t, momento) {
+        return momento ? document.getElementById(`mom-${momento}-${t.uid}`) : null;
+    },
+
+    irAPauta(campo, { seleccionar = true } = {}) {
+        if (!campo) return;
+        this.sinSeleccionar = !seleccionar;
+        campo.focus();
+        this.sinSeleccionar = false;
+        if (!seleccionar) campo.setSelectionRange(campo.value.length, campo.value.length);
+    },
+
+    escribirPauta(campo, t, momento, valor) {
+        campo.value = valor;
+        t.momentos[momento] = valor;
+        campo.setSelectionRange(valor.length, valor.length);
+    },
+
+    entrarPauta(evento) {
+        this.saltoPauta = null;
+        if (this.sinSeleccionar) return;
+        evento.target.select();
+        // Al entrar con el ratón, soltar el botón no debe quitar la selección.
+        this.recienEnfocado = true;
+        setTimeout(() => (this.recienEnfocado = false), 300);
+    },
+
+    soltarPauta(evento) {
+        if (this.recienEnfocado) evento.preventDefault();
+        this.recienEnfocado = false;
+    },
+
+    teclaPauta(evento, t, momento) {
+        if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.isComposing) return;
+
+        const campo = evento.target;
+        const indice = MOMENTOS.indexOf(momento);
+        const anterior = this.campoPauta(t, MOMENTOS[indice - 1]);
+        const siguiente = this.campoPauta(t, MOMENTOS[indice + 1]);
+        const saltoSinTocar = this.saltoPauta?.hacia === campo ? this.saltoPauta : null;
+        this.saltoPauta = null;
+        const { key } = evento;
+
+        if (key === 'Backspace') {
+            if (campo.value === '' && anterior) {
+                evento.preventDefault();
+                this.irAPauta(anterior);
+            }
+            return;
+        }
+
+        // Teclas de navegación y edición (Tab, flechas, Supr…): comportamiento normal.
+        if (key.length !== 1) return;
+        evento.preventDefault();
+
+        const valor = campo.value;
+        const conTecla = (texto) => valor.slice(0, campo.selectionStart) + texto + valor.slice(campo.selectionEnd);
+
+        if (/^\d$/.test(key)) {
+            const nuevo = conTecla(key);
+            if (!/^(0|[1-9]\d?)([.,]\d?)?$/.test(nuevo)) return;
+            this.escribirPauta(campo, t, momento, nuevo);
+            // Entero escrito, o fracción completada: al momento siguiente.
+            if (siguiente) {
+                this.irAPauta(siguiente);
+                this.saltoPauta = { desde: campo, hacia: siguiente };
+            }
+            return;
+        }
+
+        if (key === ',' || key === '.') {
+            // Coma justo después de un salto automático: la fracción era del momento anterior.
+            if (saltoSinTocar && !/[.,]/.test(saltoSinTocar.desde.value)) {
+                this.irAPauta(saltoSinTocar.desde, { seleccionar: false });
+                this.escribirPauta(saltoSinTocar.desde, t, MOMENTOS[indice - 1], `${saltoSinTocar.desde.value},`);
+                return;
+            }
+            const nuevo = conTecla(',');
+            if (/^\d{0,2},\d?$/.test(nuevo)) this.escribirPauta(campo, t, momento, nuevo.startsWith(',') ? `0${nuevo}` : nuevo);
+            return;
+        }
+
+        // Separadores de "1-0-0": tras un salto automático ya se está en la casilla siguiente.
+        if ((key === '-' || key === '/' || key === ' ') && !saltoSinTocar) {
+            this.irAPauta(siguiente);
+        }
+    },
 });
 
 /**
  * Estado y acciones del editor de medicamentos (<x-tratamientos.editor>), compartido por
  * el registro del paciente y el tratamiento indicado por el profesional.
  */
-const editorTratamientos = ({ farmacos, iniciales, enfermedades, alMenosUno = true }) => ({
+const editorTratamientos = ({ farmacos, iniciales, enfermedades, alMenosUno = true, porMomentos = false }) => ({
     farmacos,
     enfermedades,
-    tratamientos: (iniciales.length || !alMenosUno ? iniciales : [{}]).map(nuevoTratamiento),
+    momentosDelDia: MOMENTOS,
+    tratamientos: (iniciales.length || !alMenosUno ? iniciales : [{}]).map((datos) => nuevoTratamiento(datos, { porMomentos })),
 
-    nuevo: () => nuevoTratamiento(),
+    nuevo: () => nuevoTratamiento({}, { porMomentos }),
+
+    pautaCorta,
+
+    /** Valor que se envía al servidor: con punto decimal aunque se escriba con coma. */
+    unidadesEnvio: (valor) => String(valor ?? '').replace(',', '.'),
+
+    ...(porMomentos ? tecladoPauta() : {}),
+
+    /** Momentos con unidades (los que necesitan hora). */
+    momentosConDosis(tratamiento) {
+        return MOMENTOS.filter((m) => unidades(tratamiento.momentos?.[m]) > 0);
+    },
 
     farmaco(id) {
         return this.farmacos.find((f) => f.id === Number(id));
@@ -221,6 +375,40 @@ document.addEventListener('alpine:init', () => {
      * Ventana "Nuevo paciente": el código lo propone el servidor; el nombre real se guarda
      * solo en este navegador al confirmar (el campo no tiene `name`, así que nunca se envía).
      */
+    /**
+     * Panel clínico: compartir el código de registro de un paciente. En móviles usa el menú de compartir del
+     * sistema (Web Share API); en escritorio copia el mensaje para pegarlo en WhatsApp o en un correo.
+     */
+    window.Alpine.data('compartirRegistro', ({ titulo, texto }) => ({
+        titulo,
+        texto,
+        copiado: false,
+        error: false,
+        puedeCompartir: typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches,
+
+        async compartir() {
+            this.copiado = false;
+            this.error = false;
+
+            if (this.puedeCompartir) {
+                try {
+                    await navigator.share({ title: this.titulo, text: this.texto });
+                    return;
+                } catch (e) {
+                    if (e?.name === 'AbortError') return;
+                }
+            }
+
+            try {
+                await navigator.clipboard.writeText(this.texto);
+                this.copiado = true;
+                setTimeout(() => (this.copiado = false), 5000);
+            } catch {
+                this.error = true;
+            }
+        },
+    }));
+
     window.Alpine.data('nuevoPaciente', ({ urlCodigo, abierto, codigo }) => ({
         abierto,
         codigo,
@@ -309,7 +497,15 @@ document.addEventListener('alpine:init', () => {
      * Puede quedar vacío (lo cargará el paciente).
      */
     window.Alpine.data('tratamientoIndicado', ({ farmacos, iniciales, enfermedades }) => ({
-        ...editorTratamientos({ farmacos, iniciales, enfermedades, alMenosUno: false }),
+        ...editorTratamientos({ farmacos, iniciales, enfermedades, alMenosUno: false, porMomentos: true }),
+
+        enCurso: iniciales.filter((t) => t.tratamiento_id).map((t) => ({ id: Number(t.tratamiento_id), nombre: t.nombre })),
+
+        /** Medicamentos en curso que se han quitado del formulario: al guardar se suspenden. */
+        suspendidos() {
+            const quedan = this.tratamientos.map((t) => t.tratamiento_id).filter(Boolean);
+            return this.enCurso.filter((t) => !quedan.includes(t.id)).map((t) => t.nombre);
+        },
 
         alternarEnfermedad(id) {
             this.enfermedades = this.enfermedades.includes(id) ? this.enfermedades.filter((e) => e !== id) : [...this.enfermedades, id];
@@ -320,11 +516,12 @@ document.addEventListener('alpine:init', () => {
      * App del paciente: chat con el asistente. Si algo falla, lo que el paciente escribió
      * vuelve al campo de texto y puede reintentar (el servidor no guarda preguntas sin respuesta).
      */
-    window.Alpine.data('chatAsistente', ({ url, conversacionId, mensajes, maximo, segundosEspera, textos }) => ({
-        conversacionId,
+    window.Alpine.data('chatAsistente', ({ url, urlAnteriores, mensajes, hayMas, maximo, segundosEspera, textos }) => ({
         mensajes,
+        hayMas,
         maximo,
-        anteriores: false,
+        cargandoAnteriores: false,
+        errorAnteriores: null,
         texto: '',
         enviando: false,
         error: null,
@@ -334,6 +531,36 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.$nextTick(() => this.bajar(false));
+        },
+
+        /**
+         * "Ver mensajes anteriores": pide los 30 anteriores al más antiguo que se ve y los pone arriba
+         * sin mover lo que el paciente está leyendo.
+         */
+        async cargarAnteriores() {
+            const primero = this.mensajes.find((m) => Number.isInteger(m.id));
+            if (!primero || this.cargandoAnteriores) {
+                return;
+            }
+
+            this.cargandoAnteriores = true;
+            this.errorAnteriores = null;
+
+            try {
+                const respuesta = await fetch(`${urlAnteriores}?antes=${primero.id}`, { headers: { Accept: 'application/json' } });
+                if (!respuesta.ok) {
+                    throw respuesta;
+                }
+                const datos = await respuesta.json();
+                const desdeElFinal = document.documentElement.scrollHeight - window.scrollY;
+                this.mensajes = [...datos.mensajes.map((m) => ({ ...m, nuevo: false })), ...this.mensajes];
+                this.hayMas = datos.hay_mas;
+                this.$nextTick(() => window.scrollTo({ top: document.documentElement.scrollHeight - desdeElFinal }));
+            } catch {
+                this.errorAnteriores = textos.anteriores;
+            } finally {
+                this.cargandoAnteriores = false;
+            }
         },
 
         /**
@@ -427,7 +654,7 @@ document.addEventListener('alpine:init', () => {
                         Accept: 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
                     },
-                    body: JSON.stringify({ texto: pregunta, conversacion_id: this.conversacionId }),
+                    body: JSON.stringify({ texto: pregunta }),
                     signal: control.signal,
                 });
 
@@ -436,7 +663,6 @@ document.addEventListener('alpine:init', () => {
                 }
 
                 const datos = await respuesta.json();
-                this.conversacionId = datos.conversacion_id;
                 const [preguntaGuardada, ...respuestas] = datos.mensajes;
                 // La pregunta guardada reemplaza a la provisional sin volver a animarse; la respuesta entra animada.
                 this.mensajes = [

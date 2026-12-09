@@ -29,7 +29,7 @@ class EnviarRecordatoriosToma extends Command
             ->where('estado', EstadoToma::Pendiente)
             ->whereNull('notificada_at')
             ->whereBetween('programada_para', [now()->subMinutes(self::MARGEN_MINUTOS), now()])
-            ->whereHas('tratamiento', fn (Builder $q): Builder => $q->where('activo', true)
+            ->whereHas('tratamiento', fn (Builder $q): Builder => $q->where('activo', true)->where('seguimiento_app', true)
                 ->whereHas('paciente', fn (Builder $q): Builder => $q
                     ->where('estado', EstadoPaciente::Activo)
                     ->where('tipo_notificacion', TipoNotificacion::Toma)

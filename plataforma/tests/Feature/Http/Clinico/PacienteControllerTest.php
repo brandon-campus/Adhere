@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\OrigenIntervencion;
 use App\Models\Barrera;
+use App\Models\BarreraDetectada;
 use App\Models\Centro;
+use App\Models\Intervencion;
 use App\Models\Paciente;
 use App\Models\Pauta;
 use App\Models\Toma;
@@ -97,7 +100,7 @@ it('forbids opening the record of another doctor patient', function () {
     $this->assertDatabaseCount('auditoria_accesos', 0);
 });
 
-it('shows each medication schedule, start, phase and most frequent barrier', function () {
+it('shows one medication table with schedule, start, phase and the assistant barriers with their count', function () {
     $this->travelTo('2026-11-13 10:00:00');
     $medico = User::factory()->medico()->create();
     $paciente = Paciente::factory()->for($medico, 'medico')->create();
@@ -109,13 +112,46 @@ it('shows each medication schedule, start, phase and most frequent barrier', fun
     foreach (range(1, 2) as $dia) {
         TomaBarrera::factory()->for($olvido)->for(Toma::factory()->noTomada()->for($reciente)->state(['programada_para' => now()->subDays($dia)]))->create();
     }
+    // Detecciones del asistente: cuentan todas, también las que antes se descartaban.
+    BarreraDetectada::factory()->for($paciente)->for($reciente)->create(['subbarrera' => 'Olvido']);
+    BarreraDetectada::factory()->for($paciente)->for($reciente)->descartada()->create(['subbarrera' => 'Olvido']);
+    BarreraDetectada::factory()->for($paciente)->create(['tratamiento_id' => null, 'subbarrera' => 'Miedo a efectos']);
+    Intervencion::factory()->for($paciente)->create(['origen' => OrigenIntervencion::Asistente, 'user_id' => null, 'texto' => '[DEMO] Recordatorio del asistente', 'fecha' => '2026-11-12']);
+    Intervencion::factory()->for($paciente)->for($medico, 'autor')->create(['texto' => '[DEMO] Llamada del médico', 'fecha' => '2026-11-11']);
+
+    $respuesta = actingAs($medico)->get(route('clinico.pacientes.show', $paciente));
+
+    // Un solo bloque de intervenciones (Adhere y equipo) y uno de sugerencias (asistente y catálogo).
+    expect(substr_count($respuesta->getContent(), __('Intervenciones realizadas')))->toBe(1)
+        ->and(substr_count($respuesta->getContent(), __('Sugerencias para el facultativo')))->toBe(1);
+
+    $respuesta
+        ->assertOk()
+        ->assertSee(now()->translatedFormat('F'))
+        ->assertSeeInOrder([__('Detalle de medicación'), $reciente->farmaco->nombre_comercial, '1-0-1', '20/10/2026', __('Iniciación'), 'Olvido', '(x2)'])
+        ->assertSeeInOrder([$antiguo->farmaco->nombre_comercial, '0-1-0', '15/5/2025', __('Implementación'), __('Ninguna')])
+        ->assertSeeInOrder([__('Sin medicamento identificado'), 'Miedo a efectos', '(x1)'])
+        ->assertSeeInOrder([__('Intervenciones realizadas'), '[DEMO] Recordatorio del asistente', 'Adhere', '[DEMO] Llamada del médico', $medico->name])
+        ->assertSeeInOrder([__('Sugerencias para el facultativo'), 'Asociar la toma al desayuno.'])
+        // Una sola tabla y sin revisión de barreras.
+        ->assertDontSee(__('Informe del asistente'))
+        ->assertDontSee(__('Descartar'))
+        ->assertDontSee('barreras-detectadas');
+});
+
+it('shows how many times an as-needed medication was used instead of its schedule', function () {
+    $this->travelTo('2026-11-13 10:00:00');
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+    $inhalador = Tratamiento::factory()->for($paciente)->create();
+    Pauta::factory()->for($inhalador)->create(['horas' => [], 'a_demanda' => true, 'inicio' => '2026-10-20']);
+    foreach (range(1, 3) as $hora) {
+        Toma::factory()->tomada()->for($inhalador)->create(['programada_para' => now()->subDay()->setTime($hora + 8, 0), 'a_demanda' => true]);
+    }
 
     actingAs($medico)->get(route('clinico.pacientes.show', $paciente))
         ->assertOk()
-        ->assertSee(now()->translatedFormat('F'))
-        ->assertSeeInOrder([$reciente->farmaco->nombre_comercial, '1-0-1', '20/10/2026', __('Iniciación'), 'Me olvidé'])
-        ->assertSeeInOrder([$antiguo->farmaco->nombre_comercial, '0-1-0', '15/5/2025', __('Implementación')])
-        ->assertSee('Asociar la toma al desayuno.');
+        ->assertSeeInOrder([$inhalador->farmaco->nombre_comercial, __('A demanda'), trans_choice('Usado :count vez|Usado :count veces', 3)]);
 });
 
 it('records a manual intervention and an encrypted clinical note', function () {

@@ -24,8 +24,7 @@
         <meta name="vapid-public-key" content="{{ config('webpush.vapid.public_key') }}">
     @endif
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <link rel="icon" href="{{ asset('icono.svg') }}" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="{{ asset('iconos/apple-touch-icon.png') }}">
+    <x-marca.favicon />
     <title>{{ $titulo }} · Adhere</title>
     @unless ($paciente)
         {{-- Durante el registro, las preferencias elegidas aún no están en el servidor. --}}
@@ -37,8 +36,9 @@
 <body>
     @if ($pestana)
         {{-- Marca (móvil y tablet; en escritorio va en la barra lateral) --}}
-        <div class="sticky top-0 z-20 bg-[#1F1F1F] px-5 py-2.5 text-center text-sm text-white lg:hidden" style="padding-top: max(0.625rem, env(safe-area-inset-top))">
-            <span class="font-display font-bold">adhere</span> by <span class="font-semibold">{{ config('adhere.autora') }}</span>
+        <div class="sticky top-0 z-20 flex items-center justify-center gap-2 bg-[#1F1F1F] px-5 py-2.5 text-sm text-white lg:hidden" style="padding-top: max(0.625rem, env(safe-area-inset-top))">
+            <x-marca.logo variante="isotipo" class="h-5 w-auto" />
+            <span><span class="font-display font-bold">adhere</span> by <span class="font-semibold">{{ config('adhere.autora') }}</span></span>
         </div>
         <div class="app-tab">
             <div class="contenido">

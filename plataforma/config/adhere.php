@@ -15,8 +15,8 @@
 return [
 
     'ajustes' => [
-        // Semáforo de adherencia (PRD §5.9) [A CONFIRMAR]
-        'umbral_buena' => 85,
+        // Semáforo de adherencia (PRD §5.9). Pedido de la clienta (27/11): Óptima ≥ 80 %, Moderada 70–79 %, Baja < 70 %.
+        'umbral_buena' => 80,
         'umbral_mejorable' => 70,
         'periodo_adherencia_dias' => 30,
         'puntos_tendencia' => 5,
@@ -92,9 +92,10 @@ return [
     'unidades' => ['comprimido', 'capsula', 'ml', 'gota', 'sobre'],
 
     /*
-    | Minutos antes de la hora programada en los que ya se puede registrar una toma.
+    | Una toma del día se puede registrar a cualquier hora (la hora programada es para la alarma).
+    | Si la diferencia con la hora programada supera estos minutos (antes o después), se pide confirmación.
     */
-    'minutos_adelanto_registro' => 120,
+    'minutos_aviso_hora_habitual' => 120,
 
     /*
     | Cookie que vincula el navegador del paciente con su cuenta (token del dispositivo).

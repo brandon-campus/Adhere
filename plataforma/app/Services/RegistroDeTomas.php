@@ -10,6 +10,7 @@ use App\Models\Barrera;
 use App\Models\Paciente;
 use App\Models\Toma;
 use App\Models\TomaBarrera;
+use App\Models\Tratamiento;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,15 +23,27 @@ class RegistroDeTomas
     /**
      * Marca la toma como tomada y descuenta el inventario.
      *
-     * @throws TomaDuplicadaException si ya registró el mismo medicamento hace menos de la ventana configurada
+     * Si esa toma ya estaba tomada y el paciente lo confirma, registra una toma extra (p. ej. analgésicos).
+     *
+     * @throws TomaDuplicadaException si la toma ya está tomada o si registró el mismo medicamento hace menos de la ventana configurada
      * @throws TomaNoRegistrableException
      */
     public function marcarTomada(Toma $toma, Paciente $paciente, OrigenToma $origen = OrigenToma::App, bool $confirmarDuplicado = false): void
     {
+        if ($toma->estado === EstadoToma::Tomada && ! $toma->extra && ! $toma->a_demanda) {
+            if (! $confirmarDuplicado) {
+                throw new TomaDuplicadaException($toma);
+            }
+
+            $this->registrarExtra($toma, $paciente);
+
+            return;
+        }
+
         $this->asegurarRegistrable($toma);
 
-        if (! $confirmarDuplicado && ($minutos = $this->minutosDesdeTomaReciente($toma)) !== null) {
-            throw new TomaDuplicadaException($minutos);
+        if (! $confirmarDuplicado && ($reciente = $this->tomaReciente($toma)) !== null) {
+            throw new TomaDuplicadaException($reciente);
         }
 
         DB::transaction(function () use ($toma, $paciente, $origen): void {
@@ -45,8 +58,45 @@ class RegistroDeTomas
             $tratamiento = $toma->tratamiento;
 
             if ($tratamiento->inventario !== null) {
+                $tratamiento->update(['inventario' => max(0, $tratamiento->inventario - (int) ceil($toma->unidades()))]);
+            }
+        });
+    }
+
+    /**
+     * Registra una toma de un medicamento a demanda en este momento: se crea ya tomada y marcada como
+     * a demanda (no cuenta para la adherencia). Descuenta el inventario como cualquier toma.
+     *
+     * @throws TomaNoRegistrableException si el medicamento no está en curso o no es a demanda
+     */
+    public function registrarADemanda(Tratamiento $tratamiento, Paciente $paciente): Toma
+    {
+        $pauta = $tratamiento->pautaVigente;
+
+        if (! $tratamiento->activo || ! $tratamiento->seguimiento_app || $pauta === null || ! $pauta->a_demanda) {
+            throw new TomaNoRegistrableException(__('Este medicamento no es a demanda.'));
+        }
+
+        return DB::transaction(function () use ($tratamiento, $paciente, $pauta): Toma {
+            $ahora = now();
+
+            $toma = Toma::query()->create([
+                'tratamiento_id' => $tratamiento->id,
+                'pauta_id' => $pauta->id,
+                'programada_para' => $ahora,
+                'a_demanda' => true,
+                'estado' => EstadoToma::Tomada,
+                'registrada_en' => $ahora,
+                'registrada_por_type' => $paciente->getMorphClass(),
+                'registrada_por_id' => $paciente->id,
+                'origen' => OrigenToma::App,
+            ]);
+
+            if ($tratamiento->inventario !== null) {
                 $tratamiento->update(['inventario' => max(0, $tratamiento->inventario - (int) ceil((float) $tratamiento->cantidad))]);
             }
+
+            return $toma;
         });
     }
 
@@ -83,7 +133,9 @@ class RegistroDeTomas
     }
 
     /**
-     * Solo se registran tomas sin respuesta (pendientes o vencidas) y que no estén lejos en el futuro.
+     * Se registran tomas sin respuesta (pendientes o vencidas) a cualquier hora: la hora programada es para la
+     * alarma, no para impedir el registro (pedido de la clienta, 27/11). Lejos de esa hora, la app pide
+     * confirmación sin bloquear. Solo se rechazan las tomas de días siguientes.
      *
      * @throws TomaNoRegistrableException
      */
@@ -93,25 +145,56 @@ class RegistroDeTomas
             throw new TomaNoRegistrableException(__('Esta toma ya está registrada.'));
         }
 
-        if ($toma->programada_para->greaterThan(now()->addMinutes(config('adhere.minutos_adelanto_registro')))) {
-            throw new TomaNoRegistrableException(__('Todavía falta mucho para esta toma.'));
+        if ($toma->programada_para->greaterThan(today()->endOfDay())) {
+            throw new TomaNoRegistrableException(__('Esta toma es de otro día.'));
         }
     }
 
     /**
-     * Minutos desde la última toma del mismo tratamiento registrada como tomada, si está dentro de la ventana.
+     * Toma extra: otra toma de un momento que ya estaba tomado. Se crea aparte de la programada, ya tomada
+     * y marcada como extra (no cuenta para la adherencia). Descuenta el inventario como cualquier toma.
      */
-    private function minutosDesdeTomaReciente(Toma $toma): ?int
+    public function registrarExtra(Toma $programada, Paciente $paciente): Toma
+    {
+        return DB::transaction(function () use ($programada, $paciente): Toma {
+            $ahora = now();
+
+            $extra = Toma::query()->create([
+                'tratamiento_id' => $programada->tratamiento_id,
+                'pauta_id' => $programada->pauta_id,
+                'programada_para' => $ahora,
+                'cantidad' => $programada->cantidad,
+                'extra' => true,
+                'estado' => EstadoToma::Tomada,
+                'registrada_en' => $ahora,
+                'registrada_por_type' => $paciente->getMorphClass(),
+                'registrada_por_id' => $paciente->id,
+                'origen' => OrigenToma::App,
+            ]);
+
+            $tratamiento = $programada->tratamiento;
+
+            if ($tratamiento->inventario !== null) {
+                $tratamiento->update(['inventario' => max(0, $tratamiento->inventario - (int) ceil($programada->unidades()))]);
+            }
+
+            return $extra;
+        });
+    }
+
+    /**
+     * Última toma del mismo tratamiento registrada como tomada, si está dentro de la ventana de duplicados.
+     */
+    private function tomaReciente(Toma $toma): ?Toma
     {
         $ventana = $this->ajustes->entero('ventana_duplicados_minutos');
 
-        $reciente = Toma::query()
+        return Toma::query()
             ->where('tratamiento_id', $toma->tratamiento_id)
             ->whereKeyNot($toma->id)
             ->where('estado', EstadoToma::Tomada)
             ->where('registrada_en', '>=', now()->subMinutes($ventana))
-            ->max('registrada_en');
-
-        return $reciente === null ? null : max(1, (int) round(now()->diffInMinutes($reciente, true)));
+            ->latest('registrada_en')
+            ->first();
     }
 }

@@ -25,7 +25,7 @@ class PerfilController extends Controller
     {
         $paciente = $request->user('paciente')->load([
             'enfermedades',
-            'tratamientos' => fn ($q) => $q->where('activo', true)->with('farmaco'),
+            'tratamientos' => fn ($q) => $q->enSeguimiento()->with('farmaco'),
             'consentimientos' => fn ($q) => $q->latest('aceptado_at')->with('avisoLegal'),
         ]);
 

@@ -40,7 +40,7 @@
 {{-- Escritorio: barra lateral --}}
 <nav aria-label="{{ __('Navegación principal') }}" class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-navy px-4 py-6 text-white lg:flex">
     <a href="{{ route('paciente.inicio') }}" wire:navigate class="mb-8 flex items-center gap-3 px-2">
-        <img src="{{ asset('icono.svg') }}" alt="" class="size-10 rounded-xl ring-1 ring-white/15">
+        <x-marca.logo variante="isotipo" class="h-9 w-auto" />
         <span>
             <span class="block font-display text-xl leading-tight font-bold">Adhere</span>
             <span class="block text-xs text-white/60">by {{ config('adhere.autora') }}</span>

@@ -14,11 +14,13 @@ return [
         'sistema' => 'Relacionades amb el sistema sanitari',
         'socioeconomica' => 'Socioeconòmiques',
     ],
+    'estado_barrera_detectada' => ['pendiente' => 'Pendent', 'confirmada' => 'Confirmada', 'descartada' => 'Descartada'],
     'tipo_alerta' => [
         'critica' => 'Adherència baixa',
         'sin_registro' => 'Sense registres',
         'inventario' => 'Medicació esgotada',
         'cambios_registro' => 'Canvis en registrar-se',
+        'urgencia' => 'Urgència detectada per l’assistent',
     ],
     'nivel' => [
         'buena' => 'Òptima',

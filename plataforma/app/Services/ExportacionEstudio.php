@@ -29,6 +29,8 @@ class ExportacionEstudio
             'tomas_resueltas', 'tomadas', 'no_tomadas', 'sin_registro', 'adherencia_pct', 'barreras'];
 
         $resueltas = fn (Builder $tomas): Builder => $tomas
+            ->where('a_demanda', false)
+            ->where('extra', false)
             ->whereBetween('programada_para', [$desde, $hasta])
             ->whereIn('estado', [EstadoToma::Tomada, EstadoToma::NoTomada, EstadoToma::SinRegistro]);
 

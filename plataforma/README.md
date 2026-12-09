@@ -56,9 +56,15 @@ Ver el PRD en `../Docs/adhere-prd-antigravity.md` y las decisiones técnicas en 
    php artisan schedule:work
    ```
 
-## Accesos de demostración
+## Instalación limpia y primer acceso
 
-Todos los datos son ficticios (`[DEMO]`). Contraseña de los tres usuarios: `Adhere-demo-2026`.
+- `php artisan migrate --seed` carga solo los catálogos (fármacos, barreras, enfermedades, contenidos y aviso legal) y no crea usuarios.
+- El primer superadministrador se crea con `php artisan adhere:crear-superadmin correo@ejemplo.com`. La contraseña se muestra una sola vez y se cambia en `/clinico/cambiar-password`.
+- Los centros y los profesionales se dan de alta desde `/admin`.
+
+## Accesos de demostración (solo desarrollo)
+
+No se cargan por defecto. Para crearlos: `php artisan db:seed --class=PacientesDemoSeeder`. Todos los datos son ficticios (`[DEMO]`). Contraseña de los tres usuarios: `Adhere-demo-2026`.
 
 | Usuario | Rol | Entra en |
 |---------|-----|----------|
@@ -74,7 +80,7 @@ Todos los datos son ficticios (`[DEMO]`). Contraseña de los tres usuarios: `Adh
 | `PAC-TGN-010` | Registro completo, sin precarga |
 | `PAC-TGN-001` a `PAC-TGN-008` | "Iniciar sesión" con PIN `1234`: pacientes con 60 días de historial |
 
-Al terminar un registro, el código queda vinculado. Para volver a probarlo: `php artisan migrate:fresh --seed`.
+Al terminar un registro, el código queda vinculado. Para volver a probarlo: `php artisan migrate:fresh --seed && php artisan db:seed --class=PacientesDemoSeeder`.
 
 ## Tests
 

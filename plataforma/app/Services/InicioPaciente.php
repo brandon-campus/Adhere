@@ -16,26 +16,44 @@ class InicioPaciente
     public function __construct(private AdherenciaService $adherencia, private Ajustes $ajustes) {}
 
     /**
-     * @return array{pendientes: Collection<int, Toma>, registradas: Collection<int, Toma>, candidatas: Collection<int, Toma>, adherencia_mes: array{tomadas: int, total: int, porcentaje: int|null}, inventario_bajo: \Illuminate\Support\Collection<int, array{tratamiento: Tratamiento, dias: int}>, proximas: Collection<int, Toma>}
+     * @return array{pendientes: Collection<int, Toma>, registradas: Collection<int, Toma>, candidatas: Collection<int, Toma>, repetibles: Collection<int, Toma>, a_demanda: Collection<int, Tratamiento>, adherencia_mes: array{tomadas: int, total: int, porcentaje: int|null}, inventario_bajo: \Illuminate\Support\Collection<int, array{tratamiento: Tratamiento, dias: int}>, proximas: Collection<int, Toma>}
      */
     public function datos(Paciente $paciente): array
     {
         $tomasHoy = $paciente->tomas()
             ->with('tratamiento.farmaco')
+            // Sin "Seguimiento en la app", el paciente no ve el medicamento (ni sus tomas de hoy).
+            ->whereHas('tratamiento', fn ($q) => $q->where('seguimiento_app', true))
             ->whereBetween('programada_para', [today(), today()->endOfDay()])
             ->orderBy('programada_para')
             ->get();
 
         $pendientes = $tomasHoy->filter(fn (Toma $t): bool => in_array($t->estado, [EstadoToma::Pendiente, EstadoToma::SinRegistro], true))->values();
-        // Solo se ofrecen las tomas que el servidor acepta registrar (ver RegistroDeTomas::asegurarRegistrable).
-        $limite = now()->addMinutes(config('adhere.minutos_adelanto_registro'));
 
         return [
             'pendientes' => $pendientes,
             'registradas' => $tomasHoy->diff($pendientes)->sortByDesc('programada_para')->values(),
-            'candidatas' => $pendientes->filter(fn (Toma $t): bool => $t->programada_para->lessThanOrEqualTo($limite))->values(),
+            // Todas las pendientes de hoy se pueden registrar a cualquier hora, ordenadas por hora.
+            'candidatas' => $pendientes,
+            // Ya tomadas hoy: se puede registrar otra (toma extra) tras confirmarlo, p. ej. analgésicos.
+            'repetibles' => $tomasHoy
+                ->filter(fn (Toma $t): bool => $t->estado === EstadoToma::Tomada && ! $t->extra && ! $t->a_demanda)
+                ->values(),
+            // Medicamentos a demanda: se registran en cualquier momento desde "Registrar toma".
+            'a_demanda' => $paciente->tratamientos()
+                ->enSeguimiento()
+                ->whereHas('pautaVigente', fn ($q) => $q->where('a_demanda', true))
+                ->with('farmaco')
+                ->orderBy('id')
+                ->get(),
             'adherencia_mes' => $this->adherenciaDelMes($paciente),
             'inventario_bajo' => $this->inventarioBajo($paciente),
+            // El profesional añadió o cambió la pauta: el paciente tiene que elegir la hora.
+            'horas_por_confirmar' => $paciente->tratamientos()
+                ->enSeguimiento()
+                ->whereHas('pautaVigente', fn ($q) => $q->where('horas_por_confirmar', true))
+                ->with(['farmaco', 'pautaVigente'])
+                ->get(),
             'proximas' => $pendientes->isEmpty() ? $this->proximasDespuesDeHoy($paciente) : new Collection,
         ];
     }
@@ -89,7 +107,7 @@ class InicioPaciente
         $umbral = $this->ajustes->entero('dias_aviso_inventario');
 
         return $paciente->tratamientos()
-            ->where('activo', true)
+            ->enSeguimiento()
             ->whereNotNull('inventario')
             ->with(['farmaco', 'pautaVigente'])
             ->get()
@@ -109,7 +127,7 @@ class InicioPaciente
             return null;
         }
 
-        $porDia = count($pauta->horas) * (float) $tratamiento->cantidad * count($pauta->dias) / 7;
+        $porDia = $pauta->unidadesPorDia() * count($pauta->dias) / 7;
 
         return $porDia > 0 ? (int) floor($tratamiento->inventario / $porDia) : null;
     }

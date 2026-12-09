@@ -22,7 +22,7 @@ class TratamientoController extends Controller
     public function index(Request $request, Ajustes $ajustes): View
     {
         $tratamientos = $request->user('paciente')->tratamientos()
-            ->where('activo', true)
+            ->enSeguimiento()
             ->with(['farmaco', 'pautaVigente'])
             ->orderBy('id')
             ->get();

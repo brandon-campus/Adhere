@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use NotificationChannels\WebPush\HasPushSubscriptions;
@@ -23,7 +24,7 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 /**
  * Paciente seudonimizado: se identifica solo por su código. El nombre vive únicamente en el dispositivo (PRD §4.1).
  */
-#[Fillable(['codigo', 'centro_id', 'medico_id', 'estado', 'vista', 'tamano_letra', 'idioma', 'tipo_notificacion', 'pin_hash', 'telefono', 'dispositivo_token_hash', 'vinculado_at', 'ultima_actividad_at', 'desactivado_at'])]
+#[Fillable(['codigo', 'centro_id', 'medico_id', 'estado', 'vista', 'tamano_letra', 'idioma', 'tipo_notificacion', 'pin_hash', 'debe_cambiar_pin', 'telefono', 'dispositivo_token_hash', 'vinculado_at', 'ultima_actividad_at', 'desactivado_at'])]
 #[Hidden(['pin_hash', 'dispositivo_token_hash', 'telefono'])]
 class Paciente extends Authenticatable
 {
@@ -43,6 +44,7 @@ class Paciente extends Authenticatable
             'tipo_notificacion' => TipoNotificacion::class,
             'tamano_letra' => 'integer',
             'pin_hash' => 'hashed',
+            'debe_cambiar_pin' => 'boolean',
             'telefono' => 'encrypted',
             'vinculado_at' => 'datetime',
             'ultima_actividad_at' => 'datetime',
@@ -131,6 +133,16 @@ class Paciente extends Authenticatable
     }
 
     /**
+     * Barreras que el asistente detectó en las conversaciones del paciente.
+     *
+     * @return HasMany<BarreraDetectada, $this>
+     */
+    public function barrerasDetectadas(): HasMany
+    {
+        return $this->hasMany(BarreraDetectada::class);
+    }
+
+    /**
      * notasClinicas
      *
      * @return HasMany<NotaClinica, $this>
@@ -141,13 +153,13 @@ class Paciente extends Authenticatable
     }
 
     /**
-     * conversaciones
+     * Su única conversación con el asistente (puede no existir si nunca escribió).
      *
-     * @return HasMany<ConversacionAsistente, $this>
+     * @return HasOne<ConversacionAsistente, $this>
      */
-    public function conversaciones(): HasMany
+    public function conversacion(): HasOne
     {
-        return $this->hasMany(ConversacionAsistente::class);
+        return $this->hasOne(ConversacionAsistente::class);
     }
 
     /**

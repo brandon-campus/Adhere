@@ -17,15 +17,18 @@ it('lists today pending doses and today registered ones', function () {
         ->assertDontSee('2026-11-11');
 });
 
-it('only offers doses that can already be registered', function () {
+it('offers every pending dose of today ordered by time, with the off-schedule warning', function () {
     $this->travelTo('2026-11-10 11:00:00');
     $tratamiento = Tratamiento::factory()->create();
-    $proxima = Toma::factory()->for($tratamiento)->create(['programada_para' => '2026-11-10 12:30:00']);
     $lejana = Toma::factory()->for($tratamiento)->create(['programada_para' => '2026-11-10 22:00:00']);
+    $proxima = Toma::factory()->for($tratamiento)->create(['programada_para' => '2026-11-10 12:30:00']);
+    Toma::factory()->for($tratamiento)->create(['programada_para' => '2026-11-11 08:00:00']);
 
     comoPaciente($tratamiento->paciente)->get(route('paciente.inicio'))
-        ->assertViewHas('candidatas', fn ($candidatas) => $candidatas->pluck('id')->all() === [$proxima->id])
-        ->assertSee(__('Desde las :hora', ['hora' => '20:00']));
+        ->assertViewHas('candidatas', fn ($candidatas) => $candidatas->pluck('id')->all() === [$proxima->id, $lejana->id])
+        ->assertDontSee('Desde las')
+        ->assertSee(__('Tu hora habitual es a las :hora. ¿Quieres registrarla ahora?'), false)
+        ->assertSee(__('Sí, registrar'));
 });
 
 it('shows this month adherence', function () {

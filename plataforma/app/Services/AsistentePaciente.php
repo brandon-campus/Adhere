@@ -7,18 +7,20 @@ use App\Models\ConversacionAsistente;
 use App\Models\MensajeAsistente;
 use App\Models\Paciente;
 use App\Services\Asistente\ProveedorAsistente;
-use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Services\Asistente\RespuestaAsistente;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Conversación del paciente con el asistente (PRD §5.4).
- * - El paciente puede empezar conversaciones nuevas y volver a abrir las anteriores;
- *   al abrir una se cargan sus últimos mensajes. Por defecto se muestra la más reciente.
- * - Las señales de alarma se detectan antes de llamar al proveedor y se responden con el
- *   texto de la configuración, nunca con el del modelo.
+ * - Cada paciente tiene una sola conversación; su id es el que recibe el agente de n8n.
+ *   Al abrirla se ven los últimos mensajes y los anteriores se cargan por páginas.
+ * - Las señales de alarma por palabras se detectan antes de llamar al proveedor y se responden con
+ *   el texto de la configuración. Si el proveedor marca `alarma`, se muestra su respuesta como aviso urgente.
+ * - Lo que detecta el asistente (barreras, intervención, recomendación) se guarda para el panel
+ *   clínico en la misma transacción y nunca se envía al paciente.
  * - La pregunta solo se guarda junto con su respuesta: si el proveedor falla, no queda
  *   nada a medias y el reintento no duplica mensajes.
  */
@@ -29,65 +31,52 @@ class AsistentePaciente
     public const ROL_ASISTENTE = 'asistente';
 
     /**
-     * Conversaciones anteriores que se ofrecen para volver a abrir.
+     * Mensajes que se muestran al abrir la conversación y en cada "Ver mensajes anteriores".
      */
-    public const CONVERSACIONES_LISTADAS = 20;
+    public const MENSAJES_POR_PAGINA = 30;
 
     public function __construct(
         private ProveedorAsistente $proveedor,
         private Ajustes $ajustes,
+        private RegistroDeteccionesAsistente $detecciones,
     ) {}
 
     /**
-     * Conversación que se muestra: la pedida (si es del paciente) o la más reciente.
-     * Puede no existir todavía (paciente que nunca escribió).
+     * La única conversación del paciente; se crea con su primera pregunta.
      */
-    public function conversacionActual(Paciente $paciente, ?int $id = null): ?ConversacionAsistente
+    public function conversacionDe(Paciente $paciente): ConversacionAsistente
     {
-        $conversaciones = $paciente->conversaciones();
-
-        return ($id !== null ? $conversaciones->whereKey($id)->first() : null)
-            ?? $paciente->conversaciones()->latest('updated_at')->latest('id')->first();
+        return $paciente->conversacion()->firstOrCreate();
     }
 
     /**
-     * Empieza una conversación vacía. Si la más reciente ya está vacía, se reutiliza.
-     * Las anteriores se conservan y se pueden volver a abrir.
+     * Una página de mensajes, del más antiguo al más reciente: los últimos o, con `$antesDe`,
+     * los inmediatamente anteriores a ese mensaje. `hay_mas` indica si quedan más antiguos.
+     *
+     * @return array{mensajes: Collection<int, MensajeAsistente>, hay_mas: bool}
      */
-    public function nuevaConversacion(Paciente $paciente): ConversacionAsistente
+    public function pagina(Paciente $paciente, ?int $antesDe = null): array
     {
-        $ultima = $paciente->conversaciones()->latest('updated_at')->latest('id')->first();
+        $conversacion = $paciente->conversacion;
 
-        if ($ultima !== null && ! $ultima->mensajes()->exists()) {
-            return $ultima;
+        if ($conversacion === null) {
+            return ['mensajes' => collect(), 'hay_mas' => false];
         }
 
-        return $paciente->conversaciones()->create();
-    }
-
-    /**
-     * Conversaciones con mensajes, de la más reciente a la más antigua, con su primera pregunta como título.
-     *
-     * @return Collection<int, array{id: int, titulo: string, fecha: CarbonInterface}>
-     */
-    public function conversaciones(Paciente $paciente): Collection
-    {
-        return $paciente->conversaciones()
-            ->whereHas('mensajes')
-            ->with(['mensajes' => fn (HasMany $q): HasMany => $q->where('rol', self::ROL_PACIENTE)->oldest('id')->limit(1)])
-            ->latest('updated_at')
+        $mensajes = $conversacion->mensajes()
+            ->when($antesDe !== null, fn (Builder $q): Builder => $q->where('id', '<', $antesDe))
             ->latest('id')
-            ->limit(self::CONVERSACIONES_LISTADAS)
-            ->get()
-            ->map(fn (ConversacionAsistente $c): array => [
-                'id' => $c->id,
-                'titulo' => Str::limit($c->mensajes->first()?->contenido ?? __('Conversación'), 70),
-                'fecha' => $c->updated_at,
-            ]);
+            ->limit(self::MENSAJES_POR_PAGINA + 1)
+            ->get();
+
+        return [
+            'mensajes' => $mensajes->take(self::MENSAJES_POR_PAGINA)->reverse()->values(),
+            'hay_mas' => $mensajes->count() > self::MENSAJES_POR_PAGINA,
+        ];
     }
 
     /**
-     * Últimos mensajes de la conversación, del más antiguo al más reciente.
+     * Últimos mensajes de la conversación (contexto para el proveedor), del más antiguo al más reciente.
      *
      * @return Collection<int, MensajeAsistente>
      */
@@ -106,26 +95,25 @@ class AsistentePaciente
     }
 
     /**
-     * Guarda la pregunta y la respuesta (o la derivación a urgencias) en la conversación indicada
-     * o, si no se indica, en la más reciente.
+     * Guarda la pregunta y la respuesta (o la derivación a urgencias) en la única conversación del paciente.
      *
      * @return array{0: MensajeAsistente, 1: MensajeAsistente}
      *
      * @throws AsistenteNoDisponibleException
      */
-    public function preguntar(Paciente $paciente, string $pregunta, ?int $conversacionId = null): array
+    public function preguntar(Paciente $paciente, string $pregunta): array
     {
         $pregunta = trim($pregunta);
         // Existe antes de llamar al proveedor, para que el agente reciba siempre el mismo id de conversación.
-        $conversacion = $this->conversacionActual($paciente, $conversacionId) ?? $paciente->conversaciones()->create();
+        $conversacion = $this->conversacionDe($paciente);
 
         if ($this->esAlarma($pregunta)) {
-            return $this->guardar($conversacion, $pregunta, $this->mensajeAlarma(), [], derivacionUrgencia: true);
+            return $this->guardar($paciente, $conversacion, $pregunta, new RespuestaAsistente($this->mensajeAlarma(), alarma: true));
         }
 
         $respuesta = $this->proveedor->responder($paciente, $conversacion, $pregunta, $this->historial($conversacion));
 
-        return $this->guardar($conversacion, $pregunta, $respuesta->texto, $respuesta->fuentes);
+        return $this->guardar($paciente, $conversacion, $pregunta, $respuesta, conDetecciones: true);
     }
 
     public function esSimulado(): bool
@@ -178,24 +166,32 @@ class AsistentePaciente
     }
 
     /**
-     * @param  list<array{documento: string, extracto: string|null}>  $fuentes
+     * Guarda pregunta y respuesta y, si la respuesta viene del proveedor, lo que detectó
+     * (barreras, intervención, alerta), todo en la misma transacción.
+     *
      * @return array{0: MensajeAsistente, 1: MensajeAsistente}
      */
-    private function guardar(ConversacionAsistente $conversacion, string $pregunta, string $respuesta, array $fuentes, bool $derivacionUrgencia = false): array
+    private function guardar(Paciente $paciente, ConversacionAsistente $conversacion, string $pregunta, RespuestaAsistente $respuesta, bool $conDetecciones = false): array
     {
-        return DB::transaction(function () use ($conversacion, $pregunta, $respuesta, $fuentes, $derivacionUrgencia): array {
+        return DB::transaction(function () use ($paciente, $conversacion, $pregunta, $respuesta, $conDetecciones): array {
             // La conversación con actividad reciente pasa a ser la primera de la lista.
             $conversacion->touch();
 
-            return [
+            $mensajes = [
                 $conversacion->mensajes()->create(['rol' => self::ROL_PACIENTE, 'contenido' => $pregunta]),
                 $conversacion->mensajes()->create([
                     'rol' => self::ROL_ASISTENTE,
-                    'contenido' => $respuesta,
-                    'fuentes' => $fuentes ?: null,
-                    'derivacion_urgencia' => $derivacionUrgencia,
+                    'contenido' => $respuesta->texto,
+                    'fuentes' => $respuesta->fuentes ?: null,
+                    'derivacion_urgencia' => $respuesta->alarma,
                 ]),
             ];
+
+            if ($conDetecciones) {
+                $this->detecciones->registrar($paciente, $mensajes[1], $respuesta);
+            }
+
+            return $mensajes;
         });
     }
 }

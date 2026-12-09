@@ -13,13 +13,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Acceso de un profesional a la ficha de un paciente (PRD §4.6). Solo se inserta, nunca se edita.
  */
 #[Table('auditoria_accesos')]
-#[Fillable(['user_id', 'paciente_id', 'accion', 'ip'])]
+#[Fillable(['user_id', 'paciente_id', 'accion', 'detalle', 'ip'])]
 class AuditoriaAcceso extends Model
 {
     /** @use HasFactory<AuditoriaAccesoFactory> */
     use HasFactory;
 
     public const UPDATED_AT = null;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'detalle' => 'array',
+        ];
+    }
 
     /**
      * usuario

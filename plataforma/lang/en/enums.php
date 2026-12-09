@@ -13,11 +13,13 @@ return [
         'sistema' => 'Health system-related',
         'socioeconomica' => 'Socioeconomic',
     ],
+    'estado_barrera_detectada' => ['pendiente' => 'Pending', 'confirmada' => 'Confirmed', 'descartada' => 'Dismissed'],
     'tipo_alerta' => [
         'critica' => 'Low adherence',
         'sin_registro' => 'No records',
         'inventario' => 'Medication run out',
         'cambios_registro' => 'Changes at sign-up',
+        'urgencia' => 'Emergency detected by the assistant',
     ],
     'nivel' => [
         'buena' => 'Optimal',

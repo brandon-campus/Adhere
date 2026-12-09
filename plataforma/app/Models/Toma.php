@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
-#[Fillable(['tratamiento_id', 'pauta_id', 'programada_para', 'estado', 'registrada_en', 'registrada_por_type', 'registrada_por_id', 'origen', 'notificada_at'])]
+#[Fillable(['tratamiento_id', 'pauta_id', 'programada_para', 'cantidad', 'a_demanda', 'extra', 'estado', 'registrada_en', 'registrada_por_type', 'registrada_por_id', 'origen', 'notificada_at'])]
 class Toma extends Model
 {
     /** @use HasFactory<TomaFactory> */
@@ -27,11 +27,30 @@ class Toma extends Model
     {
         return [
             'programada_para' => 'datetime',
+            'cantidad' => 'decimal:2',
+            'a_demanda' => 'boolean',
+            'extra' => 'boolean',
             'registrada_en' => 'datetime',
             'estado' => EstadoToma::class,
             'origen' => OrigenToma::class,
             'notificada_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Unidades de esta toma: las de su momento (pauta por momentos) o, si no tiene, las del tratamiento.
+     */
+    public function unidades(): float
+    {
+        return (float) ($this->cantidad ?? $this->tratamiento->cantidad);
+    }
+
+    /**
+     * Dosis de esta toma para mostrar, p. ej. "1 comprimido".
+     */
+    public function dosis(): string
+    {
+        return $this->tratamiento->dosis($this->unidades());
     }
 
     /**

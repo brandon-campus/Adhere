@@ -88,6 +88,7 @@ class AuditoriaAccesoResource extends Resource
         return match ($accion) {
             'ver_ficha' => 'Ver ficha',
             'exportar' => 'Exportación',
+            'restablecer_pin' => 'Restablecer PIN',
             default => str_replace('_', ' ', ucfirst($accion)),
         };
     }

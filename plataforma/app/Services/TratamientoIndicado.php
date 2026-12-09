@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Farmaco;
 use App\Models\Paciente;
 use App\Models\Tratamiento;
+use App\Support\Momentos;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -32,7 +33,11 @@ class TratamientoIndicado
                     'farmaco_id' => (int) $datos['farmaco_id'],
                     'cantidad' => $normalizado['cantidad'],
                     'unidad' => $normalizado['unidad'],
-                    'pauta_propuesta' => array_intersect_key($normalizado, array_flip(['horas', 'dias', 'duracion_valor', 'duracion_unidad'])),
+                    // El profesional indica unidades por momento (Mañana · Tarde · Noche); la hora la elige el paciente.
+                    // `a_demanda` solo se guarda cuando lo es (las propuestas anteriores no lo llevan).
+                    'pauta_propuesta' => array_intersect_key($normalizado, array_flip([
+                        ...($normalizado['a_demanda'] ? ['a_demanda'] : []), 'momentos', 'dias', 'duracion_valor', 'duracion_unidad',
+                    ])),
                 ]);
             }
         });
@@ -72,8 +77,13 @@ class TratamientoIndicado
             }
 
             $despues = self::normalizar($enviado);
-            // Una precarga sin horarios (hecha desde administración) solo fija cantidad y unidad.
-            $comparables = $tratamiento->pauta_propuesta === null ? ['cantidad', 'unidad'] : array_keys($antes);
+            // Una precarga sin pauta (hecha desde administración) solo fija cantidad y unidad. Con pauta por momentos,
+            // las horas las elige el paciente: cambiarlas no es un cambio de tratamiento.
+            $comparables = match (true) {
+                $tratamiento->pauta_propuesta === null => ['cantidad', 'unidad'],
+                $antes['momentos'] !== null || $antes['a_demanda'] => ['a_demanda', 'momentos', 'unidad', 'dias', 'duracion_unidad', 'duracion_valor'],
+                default => array_keys($antes),
+            };
 
             if (array_intersect_key($antes, array_flip($comparables)) != array_intersect_key($despues, array_flip($comparables))) {
                 $cambios[] = ['tipo' => 'modificado', 'medicamento' => $tratamiento->farmaco->nombre_comercial, 'antes' => $antes, 'despues' => $despues];
@@ -102,17 +112,27 @@ class TratamientoIndicado
      * Forma canónica de una pauta para guardarla y compararla.
      *
      * @param  array<string, mixed>  $datos
-     * @return array{cantidad: float, unidad: string, horas: list<string>, dias: list<int>, duracion_unidad: string, duracion_valor: int|null}
+     * @return array{cantidad: float, unidad: string, a_demanda: bool, momentos: array{manana: float, tarde: float, noche: float}|null, horas: list<string>, dias: list<int>, duracion_unidad: string, duracion_valor: int|null}
      */
     public static function normalizar(array $datos): array
     {
         $unidadDuracion = (string) ($datos['duracion_unidad'] ?? 'indefinido');
-        $horas = collect($datos['horas'] ?? [])->map(fn ($h): string => substr((string) $h, 0, 5))->unique()->sort()->values()->all();
+        // A demanda: sin pauta fija; se ignoran los momentos y las horas que lleguen.
+        $aDemanda = filter_var($datos['a_demanda'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $momentos = ! $aDemanda && Momentos::tieneDosis($datos['momentos'] ?? null) ? Momentos::normalizar($datos['momentos']) : null;
+        $horas = match (true) {
+            $aDemanda => collect(),
+            $momentos !== null => collect($datos['horas_momentos'] ?? [])->only(array_keys(array_filter($momentos)))->values(),
+            default => collect($datos['horas'] ?? []),
+        };
+        $horas = $horas->map(fn ($h): string => substr((string) $h, 0, 5))->unique()->sort()->values()->all();
         $dias = collect($datos['dias'] ?? [1, 2, 3, 4, 5, 6, 7])->map(fn ($d): int => (int) $d)->unique()->sort()->values()->all();
 
         return [
-            'cantidad' => (float) ($datos['cantidad'] ?? 1),
+            'cantidad' => $momentos !== null ? max($momentos) : (float) ($datos['cantidad'] ?? 1),
             'unidad' => (string) ($datos['unidad'] ?? ''),
+            'a_demanda' => $aDemanda,
+            'momentos' => $momentos,
             'horas' => $horas,
             'dias' => $dias,
             'duracion_unidad' => $unidadDuracion,

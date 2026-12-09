@@ -16,78 +16,24 @@
     <div class="mx-auto flex w-full max-w-3xl flex-col"
          x-data="chatAsistente({
             url: @js(route('paciente.asistente.mensajes.store')),
-            conversacionId: @js($conversacionId),
+            urlAnteriores: @js(route('paciente.asistente.mensajes.index')),
             mensajes: @js($mensajes),
+            hayMas: @js($hayMas),
             maximo: @js($maximo),
             {{-- El navegador espera algo más que el servidor, para recibir su mensaje de error en vez de cortar antes. --}}
             segundosEspera: @js(config('adhere.asistente.webhook_segundos_espera') + 10),
             textos: @js([
-                'error' => __('Ahora no puedo responderte. Consúltalo con tu médico o farmacéutico.'),
+                'error' => __('Ahora no puedo responderte. Inténtalo de nuevo o consúltalo con tu profesional sanitario.'),
                 'sesion' => __('Tu sesión ha caducado. Recarga la página para seguir.'),
                 'limite' => __('Has enviado muchas preguntas seguidas. Espera un minuto y vuelve a intentarlo.'),
                 'respuesta' => __('El asistente responde:'),
                 'alarma' => __('Aviso importante:'),
+                'anteriores' => __('No se han podido cargar los mensajes anteriores. Inténtalo de nuevo.'),
             ]),
-         })"
-         @keydown.escape.window="anteriores = false">
-        @php
-            // "Anteriores" solo tiene sentido si hay alguna conversación distinta de la abierta.
-            $hayAnteriores = $conversaciones->contains(fn (array $c): bool => $c['id'] !== $conversacionId);
-            $botonCabecera = 'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-borde bg-white px-3 text-sm font-semibold text-navy shadow-card transition hover:bg-navy-50 in-data-[vista=simple]:min-h-12 in-data-[vista=simple]:px-4 in-data-[vista=simple]:text-base';
-        @endphp
-        <header class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-5 pt-4 pb-3 lg:px-0">
-            <div>
-                @if ($hayAnteriores)
-                    <button type="button" class="{{ $botonCabecera }}" @click="anteriores = true" aria-haspopup="dialog">
-                        <x-lucide-history class="size-4 shrink-0" aria-hidden="true" />
-                        <span class="sr-only sm:not-sr-only solo-completa">{{ __('Anteriores') }}</span>
-                        <span class="solo-simple">{{ __('Anteriores') }}</span>
-                    </button>
-                @endif
-            </div>
+         })">
+        <header class="px-5 pt-4 pb-3 lg:px-0">
             <h1 class="text-center font-display text-base font-bold tracking-wide text-navy uppercase">{{ __('Asistente') }}</h1>
-            <form method="POST" action="{{ route('paciente.asistente.conversaciones.store') }}" class="flex justify-end" x-show="mensajes.length > 0" x-cloak>
-                @csrf
-                <button type="submit" class="{{ $botonCabecera }}" :disabled="enviando">
-                    <x-lucide-square-pen class="size-4 shrink-0" aria-hidden="true" />
-                    <span class="sr-only sm:not-sr-only solo-completa">{{ __('Nueva conversación') }}</span>
-                    <span class="solo-simple">{{ __('Nueva') }}</span>
-                </button>
-            </form>
         </header>
-
-        {{-- Conversaciones anteriores: se reabren con ?c=id --}}
-        @if ($hayAnteriores)
-            <template x-if="anteriores">
-                <div>
-                    <div class="velo" @click="anteriores = false"></div>
-                    <div class="hoja max-h-[85dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="titulo-anteriores" x-trap.noscroll="true">
-                        <div class="mb-3 flex items-center justify-between gap-3">
-                            <h2 id="titulo-anteriores" class="text-lg font-bold">{{ __('Conversaciones anteriores') }}</h2>
-                            <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="anteriores = false" aria-label="{{ __('Cerrar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
-                        </div>
-                        <ul class="divide-y divide-borde">
-                            @foreach ($conversaciones as $c)
-                                @php $esActual = $c['id'] === $conversacionId; @endphp
-                                <li>
-                                    <a href="{{ route('paciente.asistente', ['c' => $c['id']]) }}" wire:navigate @if ($esActual) aria-current="page" @endif
-                                       class="flex min-h-14 items-center gap-3 rounded-xl px-2 py-3 hover:bg-fondo {{ $esActual ? 'bg-salud-50' : '' }}">
-                                        <x-lucide-message-circle class="size-5 shrink-0 text-muted" aria-hidden="true" />
-                                        <span class="min-w-0 flex-1">
-                                            <span class="block truncate font-semibold text-navy">{{ $c['titulo'] }}</span>
-                                            <span class="block text-sm text-muted">{{ ucfirst($c['fecha']->locale(app()->getLocale())->isoFormat(app()->getLocale() === 'en' ? 'D MMMM · HH:mm' : 'D [de] MMMM · HH:mm')) }}</span>
-                                        </span>
-                                        @if ($esActual)
-                                            <span class="shrink-0 text-sm font-semibold text-salud-600">{{ __('Abierta') }}</span>
-                                        @endif
-                                    </a>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
-                </div>
-            </template>
-        @endif
 
         @if ($simulado)
             <p class="mx-5 mb-3 flex items-center justify-center gap-2 rounded-full border border-aviso bg-aviso-50 px-4 py-2 text-center text-sm font-semibold text-navy lg:mx-0" role="note">
@@ -96,8 +42,18 @@
         @endif
 
         <section aria-label="{{ __('Conversación con el asistente') }}" class="space-y-5 px-5 pt-1 pb-6 lg:px-0">
-            {{-- Bienvenida fija: no sale del modelo. --}}
-            <div class="flex items-start gap-2.5">
+            {{-- Mensajes anteriores: se cargan de 30 en 30, sin perder la posición de lectura --}}
+            <div x-show="hayMas" x-cloak class="flex flex-col items-center gap-2">
+                <button type="button" class="btn-secundario min-h-11 text-sm in-data-[vista=simple]:min-h-12 in-data-[vista=simple]:text-base" @click="cargarAnteriores()" :disabled="cargandoAnteriores">
+                    <x-lucide-history class="size-4 shrink-0" aria-hidden="true" />
+                    <span x-show="! cargandoAnteriores">{{ __('Ver mensajes anteriores') }}</span>
+                    <span x-show="cargandoAnteriores" x-cloak>{{ __('Cargando…') }}</span>
+                </button>
+                <p x-show="errorAnteriores" x-cloak role="alert" class="text-sm text-muted" x-text="errorAnteriores"></p>
+            </div>
+
+            {{-- Bienvenida fija al principio de la conversación: no sale del modelo. --}}
+            <div class="flex items-start gap-2.5" x-show="! hayMas" @if ($hayMas) x-cloak @endif>
                 <x-paciente.avatar-asistente class="solo-completa" />
                 <x-paciente.avatar-asistente tamano="grande" class="solo-simple" />
                 <div class="min-w-0 max-w-[85%] lg:max-w-[75%]">

@@ -5,6 +5,7 @@
             'sin_registro' => ['icono' => 'calendar-x', 'clase' => 'bg-[#FFF4E5] text-[#B45309]'],
             'inventario' => ['icono' => 'package-x', 'clase' => 'bg-[#EEF2F8] text-[#163A63]'],
             'cambios_registro' => ['icono' => 'file-pen-line', 'clase' => 'bg-[#EEF2F8] text-[#163A63]'],
+            'urgencia' => ['icono' => 'siren', 'clase' => 'bg-[#FDECEC] text-[#C8102E]'],
         ];
         $filtroUrl = fn (array $cambios): string => route('clinico.alertas.index', array_filter([
             'tipo' => $tipo,
@@ -44,6 +45,7 @@
                         \App\Enums\TipoAlerta::SinRegistro => trans_choice('{1} :count día sin registrar ninguna toma|[2,*] :count días sin registrar ninguna toma', $detalle['dias'] ?? 0),
                         \App\Enums\TipoAlerta::Inventario => __(':medicamento: sin unidades en el inventario', ['medicamento' => $detalle['medicamento'] ?? '']),
                         \App\Enums\TipoAlerta::CambiosRegistro => __('Al registrarse cambió el tratamiento que le indicaste:'),
+                        \App\Enums\TipoAlerta::Urgencia => __('El asistente detectó una posible urgencia el :fecha y le indicó llamar al 112.', ['fecha' => $alerta->created_at->format('j/n/Y H:i')]),
                     };
                 @endphp
                 <li class="flex flex-wrap items-center gap-5 px-6 py-5 {{ $alerta->revisada_at ? 'bg-[#FAFCFE] opacity-70' : '' }}">

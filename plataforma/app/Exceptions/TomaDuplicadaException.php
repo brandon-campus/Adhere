@@ -2,15 +2,20 @@
 
 namespace App\Exceptions;
 
+use App\Models\Toma;
 use Exception;
 
 /**
- * El paciente ya registró una toma del mismo medicamento hace pocos minutos (PRD §5.2).
+ * El paciente ya registró esa toma, o una del mismo medicamento hace pocos minutos (PRD §5.2).
+ * La app pide confirmación con un único aviso antes de registrar otra.
  */
 class TomaDuplicadaException extends Exception
 {
-    public function __construct(public readonly int $minutos)
+    /**
+     * @param  Toma  $registrada  la toma ya registrada que provoca el aviso
+     */
+    public function __construct(public readonly Toma $registrada)
     {
-        parent::__construct("Toma del mismo medicamento registrada hace {$minutos} minutos.");
+        parent::__construct("Toma {$registrada->id} ya registrada.");
     }
 }

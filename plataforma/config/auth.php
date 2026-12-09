@@ -111,6 +111,14 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+
+        // Invitación por correo a un profesional: enlace de un solo uso para crear su contraseña (72 h).
+        'invitaciones' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 72 * 60,
+            'throttle' => 60,
+        ],
     ],
 
     /*

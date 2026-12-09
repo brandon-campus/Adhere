@@ -1,7 +1,8 @@
 <x-layouts.paciente :titulo="__('Bienvenida')">
     <div class="flex flex-col items-center pt-6 text-center">
-        <img src="{{ asset('icono.svg') }}" alt="" class="size-20 rounded-2xl">
-        <h1 class="mt-4 text-3xl font-bold">Adhere</h1>
+        {{-- El imagotipo ya lleva escrito "ADHERE": el título queda para lectores de pantalla. --}}
+        <x-marca.logo variante="imagotipo-fondo" class="size-36" />
+        <h1 class="sr-only">Adhere</h1>
         <p class="mt-2 max-w-72 text-muted">{{ __('Entiende tu tratamiento y resuelve tus dudas para mejorar tu salud') }}</p>
     </div>
 

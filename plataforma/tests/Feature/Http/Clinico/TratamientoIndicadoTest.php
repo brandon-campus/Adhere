@@ -21,9 +21,8 @@ function medicamentoIndicado(Farmaco $farmaco, array $cambios = []): array
 {
     return [
         'farmaco_id' => $farmaco->id,
-        'cantidad' => 1,
         'unidad' => 'comprimido',
-        'horas' => ['08:00', '21:00'],
+        'momentos' => ['manana' => 1, 'tarde' => 0, 'noche' => 1],
         'dias' => [1, 2, 3, 4, 5, 6, 7],
         'duracion_unidad' => 'indefinido',
         ...$cambios,
@@ -38,13 +37,13 @@ it('sends the doctor to fill in the treatment when they choose to load it', func
         ->assertRedirect(route('clinico.pacientes.index'));
 });
 
-it('saves the diseases and the medication with its schedule for the patient to confirm', function () {
+it('saves the diseases and a morning-afternoon-night 1-0-1 schedule for the patient to confirm', function () {
     $enfermedad = Enfermedad::factory()->create();
     $farmaco = Farmaco::factory()->create();
 
     actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
         'enfermedades' => [$enfermedad->id],
-        'tratamientos' => [medicamentoIndicado($farmaco, ['horas' => ['21:00', '08:00'], 'duracion_unidad' => 'meses', 'duracion_valor' => 3])],
+        'tratamientos' => [medicamentoIndicado($farmaco, ['duracion_unidad' => 'meses', 'duracion_valor' => 3])],
     ])->assertRedirect(route('clinico.pacientes.index'));
 
     $tratamiento = $this->paciente->tratamientos()->sole();
@@ -52,7 +51,33 @@ it('saves the diseases and the medication with its schedule for the patient to c
     expect($this->paciente->enfermedades()->pluck('enfermedades.id')->all())->toBe([$enfermedad->id])
         ->and($tratamiento->farmaco_id)->toBe($farmaco->id)
         ->and($tratamiento->pautas()->count())->toBe(0)
-        ->and($tratamiento->pauta_propuesta)->toEqual(['horas' => ['08:00', '21:00'], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'meses', 'duracion_valor' => 3]);
+        ->and($tratamiento->pauta_propuesta)->toEqual([
+            'momentos' => ['manana' => 1, 'tarde' => 0, 'noche' => 1],
+            'dias' => [1, 2, 3, 4, 5, 6, 7],
+            'duracion_unidad' => 'meses',
+            'duracion_valor' => 3,
+        ])
+        ->and($tratamiento->pauta_propuesta)->not->toHaveKey('horas');
+
+    actingAs($this->medico)->get(route('clinico.pacientes.show', $this->paciente))->assertSee('1-0-1');
+});
+
+it('accepts half units and requires at least one dose in the day', function () {
+    $farmaco = Farmaco::factory()->create();
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
+        'tratamientos' => [medicamentoIndicado($farmaco, ['momentos' => ['manana' => 0, 'tarde' => 0, 'noche' => 0]])],
+    ])->assertSessionHasErrors('tratamientos.0.momentos');
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
+        'tratamientos' => [medicamentoIndicado($farmaco, ['momentos' => ['manana' => 0.3, 'tarde' => 0, 'noche' => 1]])],
+    ])->assertSessionHasErrors('tratamientos.0.momentos.manana');
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
+        'tratamientos' => [medicamentoIndicado($farmaco, ['momentos' => ['manana' => 0.5, 'tarde' => 0, 'noche' => 2]])],
+    ])->assertSessionHasNoErrors();
+
+    expect($this->paciente->tratamientos()->sole()->pauta_propuesta['momentos'])->toEqual(['manana' => 0.5, 'tarde' => 0, 'noche' => 2]);
 });
 
 it('replaces the previous indication and allows leaving it empty for the patient', function () {
@@ -70,7 +95,8 @@ it('shows the saved indication when editing it again', function () {
 
     actingAs($this->medico)->get(route('clinico.pacientes.tratamiento.edit', $this->paciente))
         ->assertOk()
-        ->assertSee('21:00')
+        ->assertSee(__('Unidades en cada momento del día (0, 0,5, 1, 2…). La hora la elige el paciente.'))
+        ->assertViewHas('iniciales', fn ($iniciales) => $iniciales->sole()['momentos'] == ['manana' => 1, 'tarde' => 0, 'noche' => 1])
         ->assertSee(__('Guardar tratamiento'));
 
     actingAs($this->medico)->get(route('clinico.pacientes.index'))->assertSee(__('Editar tratamiento indicado'));

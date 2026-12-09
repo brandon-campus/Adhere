@@ -15,13 +15,21 @@ class ResumenPauta
     {
         $partes = [];
 
-        if (isset($pauta['cantidad'], $pauta['unidad'])) {
-            $cantidad = (float) $pauta['cantidad'];
-            $partes[] = self::numero($cantidad).' '.self::unidad($pauta['unidad'], $cantidad);
-        }
+        if (! empty($pauta['a_demanda'])) {
+            $partes[] = __('A demanda');
+        } elseif (Momentos::tieneDosis($pauta['momentos'] ?? null)) {
+            // Pauta por momentos: "1-0-1 comprimidos (mañana - tarde - noche)". Las horas son del paciente.
+            $cantidades = Momentos::normalizar($pauta['momentos']);
+            $partes[] = Momentos::corta($cantidades).' '.self::unidad((string) ($pauta['unidad'] ?? ''), max(2, array_sum($cantidades))).' '.__('(mañana - tarde - noche)');
+        } else {
+            if (isset($pauta['cantidad'], $pauta['unidad'])) {
+                $cantidad = (float) $pauta['cantidad'];
+                $partes[] = self::numero($cantidad).' '.self::unidad($pauta['unidad'], $cantidad);
+            }
 
-        if (! empty($pauta['horas'])) {
-            $partes[] = implode(', ', $pauta['horas']);
+            if (! empty($pauta['horas'])) {
+                $partes[] = implode(', ', $pauta['horas']);
+            }
         }
 
         if (! empty($pauta['dias'])) {

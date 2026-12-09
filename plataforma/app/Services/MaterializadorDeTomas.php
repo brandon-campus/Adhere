@@ -28,7 +28,13 @@ class MaterializadorDeTomas
      */
     public function materializar(Pauta $pauta, CarbonInterface $desde, CarbonInterface $hasta): int
     {
-        if ($pauta->reemplazada_at !== null) {
+        // A demanda no hay tomas programadas (ni, por tanto, alarmas): el paciente las registra cuando las usa.
+        if ($pauta->reemplazada_at !== null || $pauta->a_demanda) {
+            return 0;
+        }
+
+        // Sin "Seguimiento en la app" no se generan tomas.
+        if ($pauta->tratamiento?->seguimiento_app === false) {
             return 0;
         }
 
@@ -49,7 +55,13 @@ class MaterializadorDeTomas
                 continue;
             }
 
-            foreach ($pauta->horas as $hora) {
+            // Por momentos: una toma por momento, a la hora del paciente y con las unidades de ese momento.
+            // Por horas: una toma por hora con la cantidad del tratamiento (cantidad null).
+            $tomasDelDia = $pauta->porMomentos()
+                ? collect($pauta->momentos)->map(fn (array $m): array => [$m['hora'], (float) $m['cantidad']])->values()->all()
+                : array_map(fn (string $hora): array => [$hora, null], $pauta->horas);
+
+            foreach ($tomasDelDia as [$hora, $cantidad]) {
                 $programada = CarbonImmutable::instance($dia)->setTimeFromTimeString($hora);
 
                 if ($programada->lessThan($desde) || $programada->greaterThan($hasta)) {
@@ -60,6 +72,7 @@ class MaterializadorDeTomas
                     'tratamiento_id' => $pauta->tratamiento_id,
                     'pauta_id' => $pauta->id,
                     'programada_para' => $programada,
+                    'cantidad' => $cantidad,
                     'estado' => EstadoToma::Pendiente->value,
                     'created_at' => $ahora,
                     'updated_at' => $ahora,
@@ -84,8 +97,9 @@ class MaterializadorDeTomas
         Pauta::query()
             ->whereNull('reemplazada_at')
             ->where(fn ($q) => $q->whereNull('fin')->orWhere('fin', '>=', $desde->toDateString()))
-            ->whereHas('tratamiento', fn ($q) => $q->where('activo', true)
+            ->whereHas('tratamiento', fn ($q) => $q->where('activo', true)->where('seguimiento_app', true)
                 ->whereHas('paciente', fn ($q) => $q->where('estado', EstadoPaciente::Activo)))
+            ->with('tratamiento:id,seguimiento_app')
             ->chunkById(200, function ($pautas) use ($desde, $hasta, &$creadas): void {
                 foreach ($pautas as $pauta) {
                     $creadas += $this->materializar($pauta, $desde, $hasta);

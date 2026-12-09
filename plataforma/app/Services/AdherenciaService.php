@@ -56,6 +56,11 @@ class AdherenciaService
         $filas = Toma::query()
             ->selectRaw('tratamiento_id, SUM(estado = ?) AS tomadas, COUNT(*) AS total', [EstadoToma::Tomada->value])
             ->whereIn('tratamiento_id', $ids)
+            // Las tomas a demanda y las extra no estaban programadas: no cuentan para la adherencia ni el semáforo.
+            ->where('a_demanda', false)
+            ->where('extra', false)
+            // Sin "Seguimiento en la app", el medicamento no cuenta.
+            ->whereHas('tratamiento', fn ($q) => $q->where('seguimiento_app', true))
             ->whereBetween('programada_para', [$desde, $hasta])
             ->whereIn('estado', [EstadoToma::Tomada, EstadoToma::NoTomada, EstadoToma::SinRegistro])
             ->groupBy('tratamiento_id')

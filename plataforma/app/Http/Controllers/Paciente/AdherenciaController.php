@@ -36,7 +36,8 @@ class AdherenciaController extends Controller
 
         return view('paciente.adherencia', [
             'meses' => $meses,
-            'medicamentos' => $tratamientos->where('activo', true)->map(fn ($t) => ['tratamiento' => $t, ...$esteMes[$t->id]]),
+            // Sin "Seguimiento en la app", el paciente no ve el medicamento.
+            'medicamentos' => $tratamientos->where('activo', true)->where('seguimiento_app', true)->map(fn ($t) => ['tratamiento' => $t, ...$esteMes[$t->id]]),
         ]);
     }
 }

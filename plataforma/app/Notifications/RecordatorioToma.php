@@ -35,7 +35,7 @@ class RecordatorioToma extends Notification
             ->title(__('Hora de tu medicación', locale: $notifiable->idioma))
             ->body(__(':medicamento · :dosis · :hora', [
                 'medicamento' => $tratamiento->farmaco->nombre_comercial,
-                'dosis' => $tratamiento->dosis(),
+                'dosis' => $this->toma->dosis(),
                 'hora' => $this->toma->programada_para->format('H:i'),
             ], $notifiable->idioma))
             ->icon(asset('iconos/icono-192.png'))

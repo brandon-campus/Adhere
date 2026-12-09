@@ -3,30 +3,49 @@
         $describir = fn ($toma) => [
             'id' => $toma->id,
             'nombre' => $toma->tratamiento->farmaco->nombre_comercial,
-            'dosis' => $toma->tratamiento->dosis(),
+            'dosis' => $toma->dosis(),
             'hora' => $toma->programada_para->format('H:i'),
+            // Instante programado (ms), para avisar si se registra lejos de la hora habitual.
+            'programada' => $toma->programada_para->getTimestampMs(),
             'tomada' => route('paciente.tomas.tomada', $toma),
             'barreras' => route('paciente.tomas.barreras', $toma),
+            // Ya tomada: registrar otra pide confirmación con el aviso único de duplicados.
+            'registrada' => $toma->registrada_en?->format('H:i'),
+            'aviso' => $toma->estado === \App\Enums\EstadoToma::Tomada ? \App\Http\Controllers\Paciente\TomaController::avisoYaRegistrada($toma) : null,
         ];
-        $tomasModal = $candidatas->map($describir)->keyBy('id');
-        $siguiente = $pendientes->first(fn ($t) => ! $tomasModal->has($t->id));
+        $tomasModal = $candidatas->concat($repetibles)->map($describir)->keyBy('id');
         $duplicado = session('duplicado');
         $estadoInicial = match (true) {
-            $duplicado !== null && $tomasModal->has($duplicado['toma']) => ['modal' => 'duplicado', 'toma' => $duplicado['toma']],
-            $tomaAbierta !== null && $tomasModal->has($tomaAbierta) => ['modal' => 'toma', 'toma' => $tomaAbierta],
-            default => ['modal' => null, 'toma' => null],
+            $duplicado !== null && $tomasModal->has($duplicado['toma']) => ['modal' => 'duplicado', 'toma' => $duplicado['toma'], 'aviso' => $duplicado['aviso']],
+            $tomaAbierta !== null && $tomasModal->has($tomaAbierta) => ['modal' => 'toma', 'toma' => $tomaAbierta, 'aviso' => null],
+            default => ['modal' => null, 'toma' => null, 'aviso' => null],
         };
     @endphp
 
     <div x-data="{
             tomas: @js($tomasModal),
             candidatas: @js($candidatas->pluck('id')),
+            repetibles: @js($repetibles->pluck('id')),
             modal: @js($estadoInicial['modal']),
             tomaId: @js($estadoInicial['toma']),
+            aviso: @js($estadoInicial['aviso']),
             get toma() { return this.tomas[this.tomaId] ?? null },
             abrir(id) { this.tomaId = id; this.modal = 'toma' },
-            registrar() { this.candidatas.length === 1 ? this.abrir(this.candidatas[0]) : this.modal = 'elegir' },
-            cerrar() { this.modal = null; this.tomaId = null },
+            {{-- Toma ya registrada: mismo aviso que el control de duplicados antes de registrar otra (extra). --}}
+            repetir(id) { this.tomaId = id; this.aviso = this.tomas[id].aviso; this.modal = 'duplicado' },
+            {{-- Con medicamentos a demanda o tomas ya registradas siempre se elige. --}}
+            hayADemanda: @js($a_demanda->isNotEmpty()),
+            registrar() { this.candidatas.length === 1 && !this.hayADemanda && !this.repetibles.length ? this.abrir(this.candidatas[0]) : this.modal = 'elegir' },
+            cerrar() { this.modal = null; this.tomaId = null; this.aviso = null },
+            {{-- Lejos de la hora habitual (antes o después) se pide confirmación, sin bloquear. --}}
+            minutosAviso: @js(config('adhere.minutos_aviso_hora_habitual')),
+            lejosDeSuHora(toma) { return Math.abs(Date.now() - toma.programada) > this.minutosAviso * 60000 },
+            confirmarTomada(evento) {
+                if (this.lejosDeSuHora(this.toma)) {
+                    evento.preventDefault();
+                    this.modal = 'lejos';
+                }
+            },
          }" @keydown.escape.window="cerrar()">
 
         <header class="app-header">{{ __('Inicio') }}</header>
@@ -58,6 +77,19 @@
                 </div>
             </section>
 
+
+            {{-- El profesional añadió o cambió un medicamento: el paciente elige la hora de cada momento --}}
+            @foreach ($horas_por_confirmar as $tratamiento)
+                <a href="{{ route('paciente.tratamiento', ['t' => $tratamiento->id, 'alarmas' => 1]) }}" wire:navigate
+                   class="flex items-center gap-3 rounded-card border border-navy/20 bg-navy-50 p-3 pl-4 hover:border-navy/40">
+                    <x-lucide-bell-ring class="size-5 shrink-0 text-navy" aria-hidden="true" />
+                    <span class="flex-1">
+                        <span class="block font-semibold text-navy">{{ __('Tu profesional ha actualizado :medicamento', ['medicamento' => $tratamiento->farmaco->nombre_comercial]) }}</span>
+                        <span class="block text-sm text-muted">{{ __('Pauta :pauta. Elige a qué hora la tomas.', ['pauta' => $tratamiento->pautaVigente->corta()]) }}</span>
+                    </span>
+                    <x-lucide-chevron-right class="size-5 shrink-0 text-muted" aria-hidden="true" />
+                </a>
+            @endforeach
 
             {{-- Inventario bajo --}}
             @foreach ($inventario_bajo as $fila)
@@ -123,24 +155,21 @@
             <section aria-labelledby="titulo-proximas">
                 <h2 id="titulo-proximas" class="mb-2 text-lg font-bold">{{ __('Próximas tomas') }}</h2>
                 @forelse ($pendientes as $toma)
-                    @php $registrable = $tomasModal->has($toma->id); @endphp
-                    {{-- Solo las tomas registrables son pulsables; las demás informan desde cuándo se podrán registrar. --}}
-                    <{{ $registrable ? 'button' : 'div' }} @if ($registrable) type="button" @click="abrir({{ $toma->id }})" @endif
-                        class="card mb-2 flex min-h-16 w-full items-center gap-3 p-3 text-left {{ $registrable ? 'hover:border-navy/40' : '' }}">
+                    {{-- Todas se pueden registrar a cualquier hora (la hora es la de la alarma). --}}
+                    <button type="button" @click="abrir({{ $toma->id }})"
+                        class="card mb-2 flex min-h-16 w-full items-center gap-3 p-3 text-left hover:border-navy/40">
                         <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy"><x-lucide-pill class="size-5" aria-hidden="true" /></span>
                         <span class="flex-1">
                             <span class="block font-bold text-navy">{{ $toma->tratamiento->farmaco->nombre_comercial }}</span>
-                            <span class="block text-muted">{{ $toma->tratamiento->dosis() }}</span>
+                            <span class="block text-muted">{{ $toma->dosis() }}</span>
                         </span>
                         <span class="text-right">
                             <span class="tnum block font-semibold text-navy">{{ $toma->programada_para->format('H:i') }}</span>
                             @if ($toma->programada_para->isPast())
                                 <span class="block text-sm font-semibold text-[#A15C00]">{{ __('Sin registrar') }}</span>
-                            @elseif (! $registrable)
-                                <span class="block text-sm text-muted">{{ __('Desde las :hora', ['hora' => $toma->programada_para->copy()->subMinutes(config('adhere.minutos_adelanto_registro'))->format('H:i')]) }}</span>
                             @endif
                         </span>
-                    </{{ $registrable ? 'button' : 'div' }}>
+                    </button>
                 @empty
                     <div class="card p-4">
                         <p class="text-muted">{{ __('No te quedan tomas hoy.') }}</p>
@@ -185,7 +214,11 @@
                                     @if ($tomada) <x-lucide-check class="size-4 stroke-3" aria-hidden="true" /> @else <x-lucide-x class="size-4 stroke-3" aria-hidden="true" /> @endif
                                 </span>
                                 <span class="flex-1"><span class="font-semibold text-navy">{{ $toma->tratamiento->farmaco->nombre_comercial }}</span> <span class="text-muted">· {{ $toma->programada_para->format('H:i') }}</span></span>
-                                <span class="text-sm text-muted">{{ $tomada ? __('Tomada :hora', ['hora' => $toma->registrada_en->format('H:i')]) : __('No tomada') }}</span>
+                                <span class="text-sm text-muted">{{ match (true) {
+                                    $toma->extra => __('Toma extra :hora', ['hora' => $toma->registrada_en->format('H:i')]),
+                                    $tomada => __('Tomada :hora', ['hora' => $toma->registrada_en->format('H:i')]),
+                                    default => __('No tomada'),
+                                } }}</span>
                             </li>
                         @endforeach
                     </ul>
@@ -210,11 +243,36 @@
                             </button></li>
                         </template>
                     </ul>
-                    <div x-show="!candidatas.length" class="mt-4">
+                    @if ($a_demanda->isNotEmpty())
+                        {{-- A demanda: un toque registra la toma ahora --}}
+                        <ul class="mt-2 space-y-2">
+                            @foreach ($a_demanda as $tratamiento)
+                                <li>
+                                    <form method="POST" action="{{ route('paciente.tomas.a-demanda', $tratamiento) }}">
+                                        @csrf
+                                        <button type="submit" class="opcion">
+                                            <span>{{ $tratamiento->farmaco->nombre_comercial }} <span class="font-normal text-muted">· {{ $tratamiento->dosis((float) $tratamiento->cantidad) }}</span></span>
+                                            <span class="font-normal text-muted">{{ __('A demanda') }}</span>
+                                        </button>
+                                    </form>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    {{-- Ya registradas hoy: registrar otra toma (extra) tras confirmarlo --}}
+                    <div x-show="repetibles.length" class="mt-4">
+                        <p class="text-sm font-semibold text-muted">{{ __('Ya registradas hoy') }}</p>
+                        <ul class="mt-2 space-y-2">
+                            <template x-for="id in repetibles" :key="id">
+                                <li><button type="button" class="opcion" @click="repetir(id)">
+                                    <span><span x-text="tomas[id].nombre"></span> <span class="font-normal text-muted" x-text="'· ' + tomas[id].dosis"></span></span>
+                                    <span class="font-normal text-muted tnum" x-text="@js(__('Tomada :hora')).replace(':hora', tomas[id].registrada)"></span>
+                                </button></li>
+                            </template>
+                        </ul>
+                    </div>
+                    <div x-show="!candidatas.length && !hayADemanda && !repetibles.length" class="mt-4">
                         <p>{{ __('Ahora no tienes ninguna toma para registrar.') }}</p>
-                        @if ($siguiente)
-                            <p class="mt-1 text-muted">{{ __('La próxima es :medicamento a las :hora.', ['medicamento' => $siguiente->tratamiento->farmaco->nombre_comercial, 'hora' => $siguiente->programada_para->format('H:i')]) }}</p>
-                        @endif
                     </div>
                 </div>
             </div>
@@ -236,9 +294,31 @@
                         <div class="mt-5 grid grid-cols-2 gap-3">
                             <form method="POST" :action="toma.tomada">
                                 @csrf
-                                <button type="submit" class="btn-primario min-h-14 w-full text-lg" x-init="$el.focus()">{{ __('Sí') }}</button>
+                                <button type="submit" class="btn-primario min-h-14 w-full text-lg" x-init="$el.focus()" @click="confirmarTomada($event)">{{ __('Sí') }}</button>
                             </form>
                             <a :href="toma.barreras" class="btn-aviso min-h-14 text-lg">{{ __('No la tomé') }}</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Modal: registro lejos de la hora habitual (aviso que no bloquea) --}}
+        <template x-if="modal === 'lejos' && toma">
+            <div>
+                <div class="velo" @click="cerrar()"></div>
+                <div class="modal pointer-events-none">
+                    <div class="card pointer-events-auto w-full max-w-sm p-5 shadow-flotante" role="alertdialog" aria-modal="true" aria-labelledby="titulo-lejos" aria-describedby="texto-lejos">
+                        <h2 id="titulo-lejos" class="flex items-center gap-2 text-xl font-bold">
+                            <x-lucide-clock class="size-6 shrink-0 text-[#A15C00]" aria-hidden="true" /><span x-text="toma.nombre"></span>
+                        </h2>
+                        <p id="texto-lejos" class="mt-2 text-lg" x-text="@js(__('Tu hora habitual es a las :hora. ¿Quieres registrarla ahora?')).replace(':hora', toma.hora)"></p>
+                        <div class="mt-5 grid gap-3">
+                            <form method="POST" :action="toma.tomada">
+                                @csrf
+                                <button type="submit" class="btn-primario min-h-14 w-full text-lg" x-init="$el.focus()">{{ __('Sí, registrar') }}</button>
+                            </form>
+                            <button type="button" class="btn-secundario min-h-14" @click="cerrar()">{{ __('Cancelar') }}</button>
                         </div>
                     </div>
                 </div>
@@ -252,14 +332,14 @@
                 <div class="modal pointer-events-none">
                     <div class="card pointer-events-auto w-full max-w-sm p-5 shadow-flotante" role="alertdialog" aria-modal="true" aria-labelledby="titulo-dup" aria-describedby="texto-dup">
                         <h2 id="titulo-dup" class="text-xl font-bold">{{ __('Ya está registrada') }}</h2>
-                        <p id="texto-dup" class="mt-2">{{ trans_choice('Ya registraste :medicamento hace :count minuto. ¿Quieres registrarla otra vez?|Ya registraste :medicamento hace :count minutos. ¿Quieres registrarla otra vez?', $duplicado['minutos'] ?? 0, ['medicamento' => $duplicado ? ($tomasModal[$duplicado['toma']]['nombre'] ?? '') : '']) }}</p>
+                        <p id="texto-dup" class="mt-2 text-lg" x-text="aviso"></p>
                         <div class="mt-5 grid gap-3">
-                            <button type="button" class="btn-secundario min-h-14" @click="cerrar()" x-init="$el.focus()">{{ __('No, ya está bien') }}</button>
                             <form method="POST" :action="toma.tomada">
                                 @csrf
                                 <input type="hidden" name="confirmar" value="1">
-                                <button type="submit" class="btn-primario min-h-14 w-full">{{ __('Sí, registrar otra vez') }}</button>
+                                <button type="submit" class="btn-primario min-h-14 w-full">{{ __('Sí, registrar otra') }}</button>
                             </form>
+                            <button type="button" class="btn-secundario min-h-14" @click="cerrar()" x-init="$el.focus()">{{ __('Cancelar') }}</button>
                         </div>
                     </div>
                 </div>

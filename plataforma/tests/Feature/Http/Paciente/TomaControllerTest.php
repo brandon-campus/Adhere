@@ -32,7 +32,8 @@ it('asks for confirmation when the same medication was taken minutes ago', funct
     $cliente = comoPaciente($tratamiento->paciente);
 
     $cliente->post(route('paciente.tomas.tomada', $toma))
-        ->assertSessionHas('duplicado', ['toma' => $toma->id, 'minutos' => 10]);
+        ->assertSessionHas('duplicado.toma', $toma->id)
+        ->assertSessionHas('duplicado.aviso');
     expect($toma->fresh()->estado)->toBe(EstadoToma::Pendiente);
 
     $cliente->post(route('paciente.tomas.tomada', $toma), ['confirmar' => '1']);
@@ -50,18 +51,31 @@ it('does not ask for confirmation outside the duplicate window', function () {
     expect($toma->fresh()->estado)->toBe(EstadoToma::Tomada);
 });
 
-it('refuses to register a dose twice', function () {
+it('asks for confirmation before registering a dose that is already taken', function () {
     $toma = Toma::factory()->tomada()->create();
 
     comoPaciente($toma->tratamiento->paciente)->post(route('paciente.tomas.tomada', $toma))
-        ->assertSessionHas('aviso', __('Esta toma ya está registrada.'));
+        ->assertSessionHas('duplicado.toma', $toma->id);
+
+    expect(Toma::query()->count())->toBe(1);
 });
 
-it('refuses to register a dose far in the future', function () {
-    $toma = Toma::factory()->create(['programada_para' => now()->addHours(5)]);
+it('registers a dose of today long before its time (the warning is only shown in the app)', function () {
+    $this->travelTo('2026-11-10 10:00:00');
+    $toma = Toma::factory()->create(['programada_para' => '2026-11-10 22:00:00']);
 
     comoPaciente($toma->tratamiento->paciente)->post(route('paciente.tomas.tomada', $toma))
-        ->assertSessionHas('aviso', __('Todavía falta mucho para esta toma.'));
+        ->assertSessionHas('estado');
+
+    expect($toma->fresh()->estado)->toBe(EstadoToma::Tomada);
+});
+
+it('refuses to register a dose of another day', function () {
+    $this->travelTo('2026-11-10 10:00:00');
+    $toma = Toma::factory()->create(['programada_para' => '2026-11-11 08:00:00']);
+
+    comoPaciente($toma->tratamiento->paciente)->post(route('paciente.tomas.tomada', $toma))
+        ->assertSessionHas('aviso', __('Esta toma es de otro día.'));
 
     expect($toma->fresh()->estado)->toBe(EstadoToma::Pendiente);
 });

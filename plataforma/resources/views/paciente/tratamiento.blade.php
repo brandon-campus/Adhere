@@ -18,7 +18,19 @@
         $resumenDias = $pauta ? (count($pauta->dias) === 7 ? __('todos los días') : collect($pauta->dias)->map(fn ($d) => $dias[$d][0])->join(' ')) : '';
         $farmaco = $actual?->farmaco;
         $pendienteRevision = $farmaco?->pendiente_revision;
-        $hojaInicial = $errors->hasAny(['horas', 'horas.*', 'dias', 'duracion_valor']) ? 'alarmas' : null;
+        // Se abre "Modificar alarmas" si hubo errores o si viene del aviso "Tu profesional ha actualizado…" (?alarmas=1).
+        $hojaInicial = $errors->hasAny(['horas', 'horas.*', 'horas_momentos', 'horas_momentos.*', 'dias', 'duracion_valor'])
+            || (request()->boolean('alarmas') && $pauta !== null) ? 'alarmas' : null;
+        // Pauta indicada por el profesional (Mañana · Tarde · Noche): el paciente solo elige la hora de cada momento.
+        $porMomentos = (bool) $pauta?->porMomentos();
+        // A demanda: sin horario ni alarmas; las tomas se registran desde "Registrar toma".
+        $aDemanda = (bool) $pauta?->a_demanda;
+        $hojaInicial = $aDemanda ? null : $hojaInicial;
+        $dosisPauta = match (true) {
+            $aDemanda => $pauta->corta(),
+            $porMomentos => $pauta->corta().' ('.__('mañana - tarde - noche').')',
+            default => $actual?->dosis(),
+        };
     @endphp
 
     <div x-data="{ hoja: @js($hojaInicial) }" @keydown.escape.window="hoja = null">
@@ -38,7 +50,7 @@
                             <x-lucide-pill class="size-5 text-salud-600" aria-hidden="true" />{{ $farmaco->nombre_comercial }}
                         </h1>
                         <p class="text-muted">
-                            {{ collect([$farmaco->concentracion, $actual->dosis(), $pauta ? implode(' · ', $pauta->horas) : null, $resumenDias])->filter()->join(' · ') }}
+                            {{ collect([$farmaco->concentracion, $dosisPauta, $pauta ? implode(' · ', $pauta->horas) : null, $resumenDias])->filter()->join(' · ') }}
                         </p>
                         @if ($tratamientos->count() > 1)
                             <p class="mt-1 text-sm text-muted">{{ __(':actual de :total', ['actual' => $indice + 1, 'total' => $tratamientos->count()]) }}</p>
@@ -112,8 +124,10 @@
                             </form>
                         </section>
 
-                        <button type="button" class="btn-aviso min-h-14 w-full" @click="hoja = 'olvido'"><x-lucide-triangle-alert class="size-5" aria-hidden="true" />{{ __('He olvidado una toma') }}</button>
-                        <button type="button" class="btn-secundario min-h-14 w-full" @click="hoja = 'alarmas'"><x-lucide-bell class="size-5" aria-hidden="true" />{{ __('Modificar alarmas') }}</button>
+                        @unless ($aDemanda)
+                            <button type="button" class="btn-aviso min-h-14 w-full" @click="hoja = 'olvido'"><x-lucide-triangle-alert class="size-5" aria-hidden="true" />{{ __('He olvidado una toma') }}</button>
+                            <button type="button" class="btn-secundario min-h-14 w-full" @click="hoja = 'alarmas'"><x-lucide-bell class="size-5" aria-hidden="true" />{{ __('Modificar alarmas') }}</button>
+                        @endunless
                     </div>
                 </div>
             </div>
@@ -176,6 +190,28 @@
                             <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="hoja = null" aria-label="{{ __('Cerrar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
                         </div>
 
+                        @if ($porMomentos)
+                            {{-- Pauta del profesional: una hora por momento con dosis; las unidades no se cambian aquí --}}
+                            <fieldset class="mt-4">
+                                <legend class="campo-label">{{ __('¿A qué hora la tomas?') }}</legend>
+                                <span class="campo-ayuda">{{ __('Pauta indicada por tu profesional: :pauta', ['pauta' => $pauta->corta()]) }}</span>
+                                <div class="space-y-2">
+                                    @foreach (\App\Support\Momentos::MOMENTOS as $momento)
+                                        @php $datosMomento = $pauta->momentos[$momento] ?? null; @endphp
+                                        @continue(! $datosMomento)
+                                        <div class="grid grid-cols-[1fr_8rem] items-center gap-3">
+                                            <label for="hm-{{ $momento }}" class="font-semibold text-navy">
+                                                {{ \App\Support\Momentos::etiqueta($momento) }}
+                                                <span class="block text-sm font-normal text-muted">{{ $actual->dosis((float) $datosMomento['cantidad']) }}</span>
+                                            </label>
+                                            <input type="time" id="hm-{{ $momento }}" name="horas_momentos[{{ $momento }}]" class="campo tnum" required
+                                                   value="{{ old("horas_momentos.{$momento}", $datosMomento['hora']) }}">
+                                        </div>
+                                    @endforeach
+                                </div>
+                                @error('horas_momentos')<p class="campo-error">{{ $message }}</p>@enderror
+                            </fieldset>
+                        @else
                         <div class="mt-4">
                             <span class="campo-label">{{ __('Horas') }}</span>
                             <div class="space-y-2">
@@ -188,6 +224,7 @@
                             </div>
                             <button type="button" class="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B8C2D0] font-semibold text-navy" @click="horas.push('20:00')"><x-lucide-plus class="size-4" aria-hidden="true" />{{ __('Añadir hora') }}</button>
                         </div>
+                        @endif
 
                         <div class="mt-5">
                             <span class="campo-label" id="dias-label">{{ __('Días de la semana') }}</span>

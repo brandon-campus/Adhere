@@ -13,7 +13,8 @@ use Illuminate\Support\Collection;
  * Proveedor simulado (driver "mock") para el prototipo: no usa ningún modelo de IA.
  * Reconoce el medicamento y el tipo de pregunta (es/ca/en) y responde con la ficha
  * revisada del fármaco, citándola como fuente. Para probar el estado de error,
- * basta con escribir "simular error".
+ * basta con escribir "simular error". Si el paciente habla de olvidos, devuelve además una barrera
+ * "Olvido" de demostración (como haría el agente real), para enseñar el informe del panel clínico.
  */
 class ProveedorSimulado implements ProveedorAsistente
 {
@@ -48,7 +49,7 @@ class ProveedorSimulado implements ProveedorAsistente
         }
 
         $tratamientos = $paciente->tratamientos()
-            ->where('activo', true)
+            ->enSeguimiento()
             ->whereHas('farmaco')
             ->with('farmaco')
             ->get();
@@ -70,7 +71,20 @@ class ProveedorSimulado implements ProveedorAsistente
                 ]));
         }
 
-        return $this->respuestaSobre($tratamiento, $tipo);
+        $respuesta = $this->respuestaSobre($tratamiento, $tipo);
+
+        if ($tipo !== 'dosis_olvidada') {
+            return $respuesta;
+        }
+
+        // Simula la detección de barreras del agente real, para poder enseñar el informe del panel clínico.
+        return new RespuestaAsistente(
+            texto: $respuesta->texto,
+            fuentes: $respuesta->fuentes,
+            barreras: [['dimension' => 'Paciente', 'subbarrera' => 'Olvido', 'medicamento' => $tratamiento->farmaco->nombre_comercial]],
+            intervencion: __('[DEMO] Recordatorio sobre la importancia de no saltarse tomas y uso de las alarmas de la app.'),
+            recomendacionProfesional: __('[DEMO] Valorar asociar la toma a una rutina diaria y revisar los horarios de las alarmas con el paciente.'),
+        );
     }
 
     public function esSimulado(): bool
