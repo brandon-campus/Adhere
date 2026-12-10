@@ -5,14 +5,14 @@ namespace Database\Seeders;
 use App\Enums\DimensionOms;
 use App\Models\AvisoLegal;
 use App\Models\Barrera;
-use App\Models\Contenido;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
 use Illuminate\Database\Seeder;
 
 /**
- * Catálogos [DEMO]: enfermedades, barreras, fármacos, contenidos y aviso legal.
- * Ningún texto clínico es real; Adhere entregará el contenido validado (PRD §0.3).
+ * Catálogos base: enfermedades, barreras, fármacos sin información validada todavía y aviso legal.
+ * Los textos marcados [DEMO] están pendientes de Adhere (PRD §0.3). La información clínica ya
+ * validada (contenidos de "Mi enfermedad" y fichas de fármacos) está en InformacionClinicaSeeder.
  */
 class CatalogoDemoSeeder extends Seeder
 {
@@ -21,7 +21,6 @@ class CatalogoDemoSeeder extends Seeder
         $this->enfermedades();
         $this->barreras();
         $this->farmacos();
-        $this->contenidos();
         $this->avisoLegal();
     }
 
@@ -74,10 +73,6 @@ class CatalogoDemoSeeder extends Seeder
         $enfermedades = Enfermedad::query()->pluck('id', 'slug');
 
         foreach ([
-            ['Enalapril', '10 mg', 'hipertension'],
-            ['Amlodipino', '5 mg', 'hipertension'],
-            ['Losartán', '50 mg', 'hipertension'],
-            ['Atorvastatina', '20 mg', 'hipercolesterolemia'],
             ['Simvastatina', '20 mg', 'hipercolesterolemia'],
         ] as [$nombre, $concentracion, $enfermedad]) {
             $texto = fn (string $seccion): array => ['es' => "[DEMO] Texto pendiente de validar sobre {$seccion} {$nombre}."];
@@ -97,27 +92,6 @@ class CatalogoDemoSeeder extends Seeder
                 'activo' => true,
             ]);
             $farmaco->enfermedades()->sync([$enfermedades[$enfermedad]]);
-        }
-    }
-
-    private function contenidos(): void
-    {
-        foreach (Enfermedad::query()->activas()->get() as $enfermedad) {
-            $nombre = $enfermedad->getTranslation('nombre', 'es');
-
-            Contenido::query()->updateOrCreate(['enfermedad_id' => $enfermedad->id, 'orden' => 0], [
-                'tipo' => 'video',
-                'titulo' => ['es' => "¿Qué es la {$nombre}?"],
-                'cuerpo' => ['es' => '[DEMO] Vídeo pendiente de Adhere.'],
-                'url' => null,
-                'activo' => true,
-            ]);
-            Contenido::query()->updateOrCreate(['enfermedad_id' => $enfermedad->id, 'orden' => 1], [
-                'tipo' => 'texto',
-                'titulo' => ['es' => '¿A qué parte de mi cuerpo afecta?'],
-                'cuerpo' => ['es' => '[DEMO] Texto pendiente de validar por Adhere.'],
-                'activo' => true,
-            ]);
         }
     }
 

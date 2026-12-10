@@ -24,7 +24,12 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class ContenidoResource extends Resource
@@ -54,6 +59,7 @@ class ContenidoResource extends Resource
                     Select::make('enfermedad_id')
                         ->label('Enfermedad')
                         ->options(self::enfermedades())
+                        ->default(fn (): ?int => request()->integer('enfermedad') ?: null)
                         ->required()
                         ->native(false),
                     Select::make('tipo')
@@ -89,14 +95,16 @@ class ContenidoResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('enfermedad'))
+            ->defaultGroup(self::grupoPorEnfermedad())
+            ->groupingSettingsHidden()
+            ->collapsedGroupsByDefault()
             ->columns([
                 TextColumn::make('titulo')
                     ->label('Título')
                     ->searchable(query: Traducible::busqueda('titulo'))
                     ->wrap()
                     ->weight('medium'),
-                TextColumn::make('enfermedad.nombre')
-                    ->label('Enfermedad'),
                 TextColumn::make('tipo')
                     ->badge()
                     ->formatStateUsing(fn (TipoContenido $state): string => self::tipos()[$state->value])
@@ -120,6 +128,43 @@ class ContenidoResource extends Resource
                 EditAction::make(),
                 DeleteAction::make(),
             ]);
+    }
+
+    /**
+     * Un grupo plegable por enfermedad, en el orden de la enfermedad, con un enlace para crear
+     * un contenido nuevo ya asignado a ella.
+     */
+    private static function grupoPorEnfermedad(): Group
+    {
+        return Group::make('enfermedad_id')
+            ->label('Enfermedad')
+            ->titlePrefixedWithLabel(false)
+            ->getTitleFromRecordUsing(fn (Contenido $record): string => (string) $record->enfermedad?->nombre)
+            ->getDescriptionFromRecordUsing(fn (Contenido $record): Htmlable => new HtmlString(sprintf(
+                '%s · <a href="%s" x-on:click.stop class="fi-link font-semibold text-primary-600 hover:underline">+ %s</a>',
+                self::cantidad($record->enfermedad?->contenidos()->count() ?? 0),
+                e(self::getUrl('create', ['enfermedad' => $record->enfermedad_id])),
+                'Nuevo contenido',
+            )))
+            ->orderQueryUsing(fn (Builder $query, string $direction): Builder => $query
+                ->orderBy(Enfermedad::query()->select('orden')->whereColumn('enfermedades.id', 'contenidos.enfermedad_id'), $direction)
+                ->orderBy('enfermedad_id', $direction))
+            ->collapsible();
+    }
+
+    /**
+     * Enfermedades que todavía no tienen ningún contenido (no aparecen como grupo en la tabla).
+     *
+     * @return Collection<int, Enfermedad>
+     */
+    public static function enfermedadesSinContenidos(): Collection
+    {
+        return Enfermedad::query()->whereDoesntHave('contenidos')->orderBy('orden')->get();
+    }
+
+    private static function cantidad(int $total): string
+    {
+        return $total === 1 ? '1 contenido' : "{$total} contenidos";
     }
 
     /**

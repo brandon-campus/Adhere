@@ -7,6 +7,9 @@ use App\Filament\Pages\Escritorio;
 use App\Filament\Resources\AvisosLegales\Pages\ListAvisosLegales;
 use App\Filament\Resources\Barreras\Pages\CreateBarrera;
 use App\Filament\Resources\Centros\Pages\CreateCentro;
+use App\Filament\Resources\Contenidos\ContenidoResource;
+use App\Filament\Resources\Contenidos\Pages\CreateContenido;
+use App\Filament\Resources\Contenidos\Pages\ListContenidos;
 use App\Filament\Resources\Farmacos\Pages\CreateFarmaco;
 use App\Filament\Resources\Pacientes\Pages\CreatePaciente;
 use App\Filament\Resources\Pacientes\Pages\ListPacientes;
@@ -23,6 +26,7 @@ use App\Models\AuditoriaAcceso;
 use App\Models\AvisoLegal;
 use App\Models\Barrera;
 use App\Models\Centro;
+use App\Models\Contenido;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
 use App\Models\Paciente;
@@ -265,4 +269,32 @@ it('shows the dashboard title', function () {
     $this->actingAs($this->admin);
 
     Livewire::test(Escritorio::class)->assertSee('Escritorio');
+});
+
+it('groups contents by disease and lists diseases without contents with a create link', function () {
+    $conContenido = Enfermedad::factory()->create(['nombre' => ['es' => '[DEMO] Con contenido']]);
+    $sinContenido = Enfermedad::factory()->create(['nombre' => ['es' => '[DEMO] Sin contenido']]);
+    Contenido::factory()->for($conContenido)->create(['titulo' => ['es' => '[DEMO] Pregunta agrupada']]);
+
+    $this->actingAs($this->admin);
+
+    Livewire::test(ListContenidos::class)
+        ->assertOk()
+        ->assertSee('[DEMO] Con contenido')
+        ->assertSee('[DEMO] Pregunta agrupada')
+        ->assertSee('Sin contenidos todavía')
+        ->assertSee(ContenidoResource::getUrl('create', ['enfermedad' => $conContenido->id]), escape: false)
+        ->assertSee(ContenidoResource::getUrl('create', ['enfermedad' => $sinContenido->id]), escape: false);
+});
+
+it('preselects the disease when creating a content from its group', function () {
+    $enfermedad = Enfermedad::factory()->create();
+
+    $this->actingAs($this->admin)
+        ->get(ContenidoResource::getUrl('create', ['enfermedad' => $enfermedad->id]))
+        ->assertOk();
+
+    Livewire::withQueryParams(['enfermedad' => $enfermedad->id])
+        ->test(CreateContenido::class)
+        ->assertSchemaStateSet(['enfermedad_id' => $enfermedad->id]);
 });

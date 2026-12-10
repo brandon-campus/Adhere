@@ -79,7 +79,7 @@
                                                 <span class="flex-1">{{ $titulo }}</span>
                                                 <x-lucide-chevron-down class="size-5 text-muted transition group-open:rotate-180" aria-hidden="true" />
                                             </summary>
-                                            <p class="px-4 pt-1 pb-4 pl-15">{{ $farmaco->{$campo} }}</p>
+                                            <p class="px-4 pt-1 pb-4 pl-15 whitespace-pre-line">{{ $farmaco->{$campo} }}</p>
                                         </details>
                                     @endif
                                 @endforeach
@@ -144,7 +144,7 @@
                         @if (filled($farmaco->dosis_olvidada))
                             <div class="mt-3 rounded-lg bg-aviso-50 p-4">
                                 <h3 class="font-sans font-bold text-navy">{{ __('Qué hacer si olvidas una dosis de :medicamento', ['medicamento' => $farmaco->nombre_comercial]) }}</h3>
-                                <p class="mt-1">{{ $farmaco->dosis_olvidada }}</p>
+                                <p class="mt-1 whitespace-pre-line">{{ $farmaco->dosis_olvidada }}</p>
                             </div>
                         @endif
                         <h3 class="mt-5 font-sans font-bold text-navy">{{ __('Tomas sin registrar') }}</h3>

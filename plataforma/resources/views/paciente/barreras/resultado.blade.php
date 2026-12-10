@@ -29,7 +29,7 @@
                 <span class="flex-1">{{ __('Qué hacer si olvidé una dosis') }}</span>
                 <x-lucide-chevron-down class="size-5 transition group-open:rotate-180" aria-hidden="true" />
             </summary>
-            <p class="border-t border-borde px-4 py-3">{{ $farmaco->dosis_olvidada }}</p>
+            <p class="border-t border-borde px-4 py-3 whitespace-pre-line">{{ $farmaco->dosis_olvidada }}</p>
         </details>
     @endif
 

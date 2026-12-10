@@ -24,6 +24,14 @@ Lo que falta:
 - **Despliegue:** sigue sin servidor contratado.
 - **Bloque 6:** pruebas en dispositivos reales, accesibilidad y seguridad.
 
+### Información clínica de Paula cargada (10/12)
+- "Mi enfermedad" de Hipertensión e Hipercolesterolemia: ¿Qué es?, ¿Qué es importante saber?, ¿A qué parte de mi cuerpo daña? y Consejos, con sus fuentes. Se quitaron los contenidos [DEMO].
+- Fichas completas de Enalapril, Losartán, Amlodipino, Atorvastatina y de dos fármacos nuevos: Ezetimiba y Rosuvastatina. Simvastatina sigue con texto [DEMO].
+- Está en `InformacionClinicaSeeder`, que corre con `db:seed`. Solo en castellano.
+- Pendiente de Paula: traducciones al catalán y al inglés, fuente de las fichas de fármacos y concentraciones de Ezetimiba y Rosuvastatina.
+- La "Otra información para el asistente" no va en la app: hay que cargarla en la base de conocimiento del agente de n8n.
+- Contenidos en la administración: agrupados por enfermedad en desplegables, con "+ Nuevo contenido" en cada grupo.
+
 ### El médico puede restablecer el PIN del paciente (09/12)
 - Botón **"Restablecer PIN"** en la cabecera de la ficha (solo pacientes activos y solo su médico). Pide confirmación.
 - Genera un **PIN temporal** de 4 números que se muestra una sola vez en la ficha. El paciente entra con su código y ese PIN en "Iniciar sesión" y la app lo obliga a elegir uno nuevo antes de seguir.
