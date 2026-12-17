@@ -64,3 +64,19 @@ it('only pages through the patient own conversation', function () {
 
     expect(collect($respuesta->json('mensajes'))->pluck('id')->intersect($ajenos))->toBeEmpty();
 });
+
+it('shows the full welcome the first time and the short greeting only after a previous conversation', function () {
+    $paciente = Paciente::factory()->create();
+    $cliente = comoPaciente($paciente);
+
+    $cliente->get(route('paciente.asistente'))
+        ->assertOk()
+        ->assertSee('Hola, soy el asistente con inteligencia artificial de Adhere.')
+        ->assertDontSee('no diagnostico, cambio tratamientos');
+
+    conversacionConMensajes($paciente, 2);
+    auth('paciente')->forgetUser();
+    $cliente->get(route('paciente.asistente'))
+        ->assertOk()
+        ->assertSee('no diagnostico, cambio tratamientos');
+});

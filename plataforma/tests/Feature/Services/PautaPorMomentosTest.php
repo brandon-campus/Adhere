@@ -35,7 +35,7 @@ function registrarConPautaPorMomentos(array $horas = ['manana' => '08:30', 'noch
         'onboarding.consentimiento' => ['aviso_legal_id' => AvisoLegal::factory()->create()->id, 'aceptado_at' => now()->toDateTimeString()],
         'onboarding.perfil' => ['paciente_id' => $paciente->id, 'codigo' => $paciente->codigo, 'pin_hash' => Hash::make('1234'), 'telefono' => null, 'enfermedades' => [$enfermedad->id]],
     ])->post(route('paciente.registro.configuracion.store'), [
-        'vista' => 'completa', 'tamano_letra' => 16, 'tipo_notificacion' => 'toma',
+        'tamano_letra' => 16, 'tipo_notificacion' => 'toma',
         'tratamientos' => [[
             'farmaco_id' => $farmaco->id, 'unidad' => 'comprimido', 'momentos' => $momentos, 'horas_momentos' => $horas,
             'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido',
@@ -75,7 +75,7 @@ it('rejects the same time for two moments and a moment with dose but no time', f
         'onboarding.perfil' => ['paciente_id' => $paciente->id, 'codigo' => $paciente->codigo, 'pin_hash' => Hash::make('1234'), 'telefono' => null, 'enfermedades' => [$enfermedad->id]],
     ];
     $enviar = fn (array $horas) => withSession($sesion)->post(route('paciente.registro.configuracion.store'), [
-        'vista' => 'completa', 'tamano_letra' => 16, 'tipo_notificacion' => 'toma',
+        'tamano_letra' => 16, 'tipo_notificacion' => 'toma',
         'tratamientos' => [[
             'farmaco_id' => $farmaco->id, 'unidad' => 'comprimido', 'momentos' => ['manana' => 1, 'tarde' => 0, 'noche' => 1], 'horas_momentos' => $horas,
             'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido',
@@ -127,7 +127,7 @@ it('keeps the free hours for a medication the patient configures without the doc
         'onboarding.consentimiento' => ['aviso_legal_id' => AvisoLegal::factory()->create()->id, 'aceptado_at' => now()->toDateTimeString()],
         'onboarding.perfil' => ['paciente_id' => $paciente->id, 'codigo' => $paciente->codigo, 'pin_hash' => Hash::make('1234'), 'telefono' => null, 'enfermedades' => [$enfermedad->id]],
     ])->post(route('paciente.registro.configuracion.store'), [
-        'vista' => 'completa', 'tamano_letra' => 16, 'tipo_notificacion' => 'toma',
+        'tamano_letra' => 16, 'tipo_notificacion' => 'toma',
         'tratamientos' => [['farmaco_id' => $farmaco->id, 'cantidad' => 2, 'unidad' => 'comprimido', 'horas' => ['10:00', '11:30'], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido']],
     ])->assertSessionHasNoErrors();
 
@@ -214,7 +214,8 @@ it('shows the patient the doctor schedule and one time per moment in the Treatme
 
     comoPaciente($tratamiento->paciente)->get(route('paciente.tratamiento'))
         ->assertOk()
-        ->assertSee('1-0-0,5')
+        ->assertDontSee('1-0-0,5')
+        ->assertSeeInOrder([__('Mi pauta'), __('Mañana').': 1 comprimido', __('Noche').': 0,5 comprimidos', 'cada 12 h'])
         ->assertSee(__('¿A qué hora la tomas?'))
         ->assertSee('name="horas_momentos[manana]"', false)
         ->assertSee('name="horas_momentos[noche]"', false)

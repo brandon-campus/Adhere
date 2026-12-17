@@ -37,3 +37,16 @@ it('embeds YouTube videos without tracking cookies', function () {
 
     comoPaciente($paciente)->get(route('paciente.enfermedad'))->assertSee('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', false);
 });
+
+it('groups the content in one block per disease, collapsed by default', function () {
+    $paciente = Paciente::factory()->create();
+    [$primera, $segunda] = Enfermedad::factory()->count(2)->sequence(['orden' => 1], ['orden' => 2])->create();
+    $paciente->enfermedades()->attach([$primera->id, $segunda->id]);
+    $deLaPrimera = Contenido::factory()->for($primera)->create();
+    $deLaSegunda = Contenido::factory()->for($segunda)->create();
+
+    comoPaciente($paciente)->get(route('paciente.enfermedad'))
+        ->assertOk()
+        ->assertSeeInOrder([$primera->nombre, $deLaPrimera->titulo, $segunda->nombre, $deLaSegunda->titulo])
+        ->assertDontSee('<details open', false);
+});

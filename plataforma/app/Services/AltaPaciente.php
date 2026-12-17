@@ -21,7 +21,7 @@ class AltaPaciente
 
     /**
      * @param  array{aviso_legal_id: int, aceptado_at: string, pin_hash: string, telefono?: string|null, enfermedades: list<int>}  $perfil
-     * @param  array{vista: string, tamano_letra: int, tipo_notificacion: string, tratamientos: list<array{farmaco_id?: int|null, nombre_libre?: string|null, cantidad: float|string, unidad: string, horas: list<string>, dias: list<int|string>, duracion_valor?: int|string|null, duracion_unidad: string}>}  $configuracion
+     * @param  array{tamano_letra: int, tipo_notificacion: string, tratamientos: list<array{farmaco_id?: int|null, nombre_libre?: string|null, cantidad: float|string, unidad: string, horas: list<string>, dias: list<int|string>, duracion_valor?: int|string|null, duracion_unidad: string}>, suplementos?: list<string|null>|null}  $configuracion
      */
     public function completar(Paciente $paciente, array $perfil, array $configuracion): Paciente
     {
@@ -31,7 +31,6 @@ class AltaPaciente
                 'vinculado_at' => now(),
                 'pin_hash' => $perfil['pin_hash'],
                 'telefono' => $perfil['telefono'] ?? null,
-                'vista' => $configuracion['vista'],
                 'tamano_letra' => $configuracion['tamano_letra'],
                 'tipo_notificacion' => $configuracion['tipo_notificacion'],
                 'idioma' => app()->getLocale(),
@@ -44,7 +43,7 @@ class AltaPaciente
             ]);
 
             // La medicación indicada por el profesional se mostró en el formulario: se reemplaza por la enviada
-            // y, si el paciente cambió algo, se avisa al profesional con el detalle.
+            // y, si el paciente añadió algo, se avisa al profesional con el detalle.
             $propuesta = $this->indicado->propuesta($paciente);
 
             if ($propuesta->isNotEmpty() && ($cambios = $this->indicado->cambios($propuesta, $configuracion['tratamientos'])) !== []) {
@@ -67,6 +66,10 @@ class AltaPaciente
                     'forma_farmaceutica' => $indicado?->forma_farmaceutica,
                     'nombre_comercial' => $indicado?->nombre_comercial,
                 ]);
+            }
+
+            foreach (array_filter($configuracion['suplementos'] ?? [], filled(...)) as $nombre) {
+                $paciente->suplementos()->create(['nombre' => $nombre]);
             }
         });
 

@@ -9,6 +9,7 @@ use App\Models\Pauta;
 use App\Models\Tratamiento;
 use App\Support\Momentos;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -60,10 +61,11 @@ class PlanTratamientos
     }
 
     /**
-     * "Modificar alarmas": la pauta anterior queda como histórico y las tomas futuras pendientes se regeneran.
+     * "Modificar horario de las tomas": el paciente cambia solo las horas; los días y la fecha de fin se conservan.
+     * La pauta anterior queda como histórico y las tomas futuras pendientes se regeneran.
      * En una pauta por momentos el paciente cambia la hora de cada momento; las unidades las fijó el profesional y se conservan.
      *
-     * @param  array{horas?: list<string>, horas_momentos?: array<string, string>, dias: list<int|string>, duracion_valor?: int|string|null, duracion_unidad: string}  $datos
+     * @param  array{horas?: list<string>, horas_momentos?: array<string, string>}  $datos
      */
     public function cambiarPauta(Tratamiento $tratamiento, array $datos): Pauta
     {
@@ -76,6 +78,11 @@ class PlanTratamientos
 
             // A demanda lo indica el profesional: el paciente no le pone horario.
             $datos['a_demanda'] = (bool) $vigente?->a_demanda;
+            $datos['dias'] = $vigente?->dias ?? [1, 2, 3, 4, 5, 6, 7];
+            $datos['duracion_unidad'] = $vigente?->duracion_unidad ?? 'indefinido';
+            $datos['duracion_valor'] = $vigente?->duracion_valor;
+            // Cambiar la hora no alarga el tratamiento.
+            $datos['fin'] = $vigente?->fin;
 
             $tratamiento->pautas()->whereNull('reemplazada_at')->update(['reemplazada_at' => now()]);
             $this->borrarTomasFuturas($tratamiento);
@@ -178,7 +185,7 @@ class PlanTratamientos
     }
 
     /**
-     * @param  array{horas?: list<string>, momentos?: array<string, mixed>|null, horas_momentos?: array<string, string>, dias: list<int|string>, duracion_valor?: int|string|null, duracion_unidad: string}  $datos
+     * @param  array{horas?: list<string>, momentos?: array<string, mixed>|null, horas_momentos?: array<string, string>, dias: list<int|string>, duracion_valor?: int|string|null, duracion_unidad: string, fin?: CarbonInterface|null}  $datos
      */
     private function nuevaPauta(Tratamiento $tratamiento, array $datos): Pauta
     {
@@ -200,7 +207,7 @@ class PlanTratamientos
             'horas' => collect($horas)->map(fn ($h): string => substr((string) $h, 0, 5))->unique()->sort()->values()->all(),
             'dias' => collect($datos['dias'])->map(fn ($dia): int => (int) $dia)->unique()->sort()->values()->all(),
             'inicio' => $inicio,
-            'fin' => $this->fin($inicio, $datos['duracion_unidad'], $datos['duracion_valor'] ?? null),
+            'fin' => array_key_exists('fin', $datos) ? $datos['fin'] : $this->fin($inicio, $datos['duracion_unidad'], $datos['duracion_valor'] ?? null),
             'duracion_valor' => $indefinido ? null : (int) $datos['duracion_valor'],
             'duracion_unidad' => $indefinido ? null : $datos['duracion_unidad'],
         ]);

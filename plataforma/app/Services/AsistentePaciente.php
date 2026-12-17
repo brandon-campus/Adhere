@@ -128,7 +128,7 @@ class AsistentePaciente
     {
         return filled($texto = $this->ajustes->get('mensaje_alarma'))
             ? (string) $texto
-            : __('Lo que describes puede ser una urgencia. Llama ahora al 112 o acude a urgencias. No esperes a la respuesta del asistente.');
+            : __('Lo que describes puede ser una urgencia. Llama ahora al 112, o acude a tu médico o a urgencias. No esperes a la respuesta del asistente.');
     }
 
     /**

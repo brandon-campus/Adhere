@@ -107,6 +107,14 @@ class Tratamiento extends Model
     }
 
     /**
+     * Lo indicó el profesional (pauta Mañana · Tarde · Noche o a demanda): el paciente solo cambia las horas.
+     */
+    public function indicadoPorProfesional(): bool
+    {
+        return (bool) ($this->pautaVigente?->porMomentos() || $this->pautaVigente?->a_demanda);
+    }
+
+    /**
      * Dosis del fármaco para este paciente ("20 mg"); si no se indicó, la de la biblioteca.
      */
     public function concentracionVigente(): ?string

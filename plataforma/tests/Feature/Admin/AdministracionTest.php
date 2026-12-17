@@ -3,6 +3,7 @@
 use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
 use App\Enums\MenuBarrera;
+use App\Enums\Profesion;
 use App\Filament\Pages\Configuracion;
 use App\Filament\Pages\Escritorio;
 use App\Filament\Resources\AvisosLegales\Pages\ListAvisosLegales;
@@ -15,6 +16,7 @@ use App\Filament\Resources\Farmacos\Pages\CreateFarmaco;
 use App\Filament\Resources\Pacientes\Pages\CreatePaciente;
 use App\Filament\Resources\Pacientes\Pages\ListPacientes;
 use App\Filament\Resources\Profesionales\Pages\CreateProfesional;
+use App\Filament\Resources\Profesionales\Pages\EditProfesional;
 use App\Filament\Resources\Profesionales\Pages\ListProfesionales;
 use App\Filament\Resources\SolicitudesEliminacion\Pages\ListSolicitudesEliminacion;
 use App\Filament\Widgets\AdherenciaPorCentro;
@@ -100,24 +102,38 @@ it('creates a professional with a temporary password that must be changed', func
     $this->actingAs($this->admin);
 
     Livewire::test(CreateProfesional::class)
-        ->fillForm(['name' => '[DEMO] Dra. Pérez', 'email' => 'perez@adhere.test', 'rol' => 'medico', 'centro_id' => $centro->id])
+        ->fillForm(['name' => '[DEMO] Dra. Pérez', 'email' => 'perez@adhere.test', 'rol' => 'medico', 'profesion' => 'farmacia', 'centro_id' => $centro->id])
         ->call('create')
         ->assertHasNoFormErrors()
         ->assertNotified();
 
     $usuario = User::query()->where('email', 'perez@adhere.test')->sole();
     expect($usuario->centro_id)->toBe($centro->id)
+        ->and($usuario->profesion)->toBe(Profesion::Farmacia)
+        ->and($usuario->esMedico())->toBeTrue()
         ->and($usuario->debe_cambiar_password)->toBeTrue()
         ->and(Hash::isHashed($usuario->password))->toBeTrue();
 });
 
-it('requires a centre for a doctor', function () {
+it('requires a centre and a profession for a doctor', function () {
     $this->actingAs($this->admin);
 
     Livewire::test(CreateProfesional::class)
         ->fillForm(['name' => '[DEMO] Sin centro', 'email' => 'sin@adhere.test', 'rol' => 'medico', 'centro_id' => null])
         ->call('create')
-        ->assertHasFormErrors(['centro_id' => 'required']);
+        ->assertHasFormErrors(['centro_id' => 'required', 'profesion' => 'required']);
+});
+
+it('clears the profession when a professional becomes superadmin', function () {
+    $medico = User::factory()->medico()->create();
+    $this->actingAs($this->admin);
+
+    Livewire::test(EditProfesional::class, ['record' => $medico->getKey()])
+        ->fillForm(['rol' => 'superadmin'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($medico->fresh()->profesion)->toBeNull();
 });
 
 it('blocks a professional but never the superadmin themself', function () {

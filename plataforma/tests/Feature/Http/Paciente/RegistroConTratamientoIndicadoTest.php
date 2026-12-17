@@ -36,7 +36,7 @@ beforeEach(function () {
  */
 function registroConfirmando(array $tratamientos): array
 {
-    return ['vista' => 'completa', 'tamano_letra' => 16, 'tipo_notificacion' => 'toma', 'tratamientos' => $tratamientos];
+    return ['tamano_letra' => 16, 'tipo_notificacion' => 'toma', 'tratamientos' => $tratamientos];
 }
 
 /**
@@ -57,8 +57,9 @@ function indicadoConfirmado(Farmaco $farmaco, array $cambios = []): array
 it('shows the patient the treatment indicated by their doctor, schedule included', function () {
     withSession($this->sesion)->get(route('paciente.registro.configuracion'))
         ->assertOk()
-        ->assertSee(__('Tu médico te ha indicado este tratamiento'))
-        ->assertSee(__('Pauta indicada por tu profesional'))
+        ->assertSeeInOrder([__('Tus medicamentos'), __('Tu médico te ha indicado este tratamiento. Revisa que coincida con tus tomas habituales e indica las horas a las que lo tomas.')])
+        ->assertDontSee('Pauta indicada por tu profesional')
+        ->assertDontSee(__('Añade tus medicamentos'))
         ->assertViewHas('precarga', fn ($precarga) => $precarga->sole()->pauta_propuesta['momentos'] == ['manana' => 1, 'tarde' => 0, 'noche' => 0]);
 });
 
@@ -87,22 +88,46 @@ it('keeps the dose, form and brand set by the doctor even if the patient sends o
         ->nombre_comercial->toBe('[DEMO] Marca');
 });
 
-it('alerts the doctor with the details of what the patient changed', function () {
+it('only lets the patient choose the times of what the doctor indicated', function () {
+    withSession($this->sesion)->post(route('paciente.registro.configuracion.store'), registroConfirmando([
+        indicadoConfirmado($this->farmaco, [
+            'unidad' => 'capsula', 'momentos' => ['manana' => 2, 'tarde' => 1, 'noche' => 0], 'horas_momentos' => ['manana' => '07:30', 'tarde' => '15:00'],
+            'dias' => [1], 'duracion_unidad' => 'dias', 'duracion_valor' => 5,
+        ]),
+    ]))->assertSessionHasNoErrors();
+
+    $tratamiento = $this->paciente->tratamientos()->sole();
+
+    expect($tratamiento->unidad)->toBe('comprimido')
+        ->and($tratamiento->pautaVigente->momentos)->toEqual(['manana' => ['cantidad' => 1, 'hora' => '07:30']])
+        ->and($tratamiento->pautaVigente->dias)->toBe([1, 2, 3, 4, 5, 6, 7])
+        ->and($tratamiento->pautaVigente->fin)->toBeNull()
+        ->and(Alerta::query()->count())->toBe(0);
+});
+
+it('keeps what the doctor indicated even if the patient does not send it', function () {
+    withSession($this->sesion)->post(route('paciente.registro.configuracion.store'), registroConfirmando([]))->assertSessionHasNoErrors();
+
+    expect($this->paciente->tratamientos()->sole())
+        ->farmaco_id->toBe($this->farmaco->id)
+        ->and($this->paciente->tratamientos()->sole()->pautaVigente->horas)->toBe(['09:00']);
+});
+
+it('alerts the doctor with the details of what the patient added', function () {
     $otro = Farmaco::factory()->create(['nombre_comercial' => '[DEMO] Añadidina']);
 
     withSession($this->sesion)->post(route('paciente.registro.configuracion.store'), registroConfirmando([
-        indicadoConfirmado($this->farmaco, ['dias' => [1, 2, 3, 4, 5]]),
-        ['farmaco_id' => $otro->id, 'cantidad' => 2, 'unidad' => 'comprimido', 'horas' => ['21:00'], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido'],
+        indicadoConfirmado($this->farmaco),
+        ['farmaco_id' => $otro->id, 'cantidad' => 2, 'unidad' => 'comprimido', 'horas' => ['21:00'], 'dias' => [1, 2, 3, 4, 5], 'duracion_unidad' => 'indefinido'],
     ]))->assertRedirect();
 
     $alerta = Alerta::query()->sole();
 
     expect($alerta->tipo)->toBe(TipoAlerta::CambiosRegistro)
-        ->and(collect($alerta->detalle['cambios'])->pluck('tipo', 'medicamento')->all())->toBe(['[DEMO] Indicadina' => 'modificado', '[DEMO] Añadidina' => 'anadido']);
+        ->and(collect($alerta->detalle['cambios'])->pluck('tipo', 'medicamento')->all())->toBe(['[DEMO] Añadidina' => 'anadido']);
 
     actingAs($this->medico)->get(route('clinico.alertas.index'))
-        ->assertSee('[DEMO] Indicadina')
-        ->assertSee('1-0-0')
+        ->assertSee('[DEMO] Añadidina')
         ->assertSee('L M X J V');
 
     actingAs($this->medico)->get(route('clinico.pacientes.show', $this->paciente))
@@ -111,7 +136,8 @@ it('alerts the doctor with the details of what the patient changed', function ()
 
 it('keeps the sign-up change alert when hourly alerts are recalculated', function () {
     withSession($this->sesion)->post(route('paciente.registro.configuracion.store'), registroConfirmando([
-        indicadoConfirmado($this->farmaco, ['momentos' => ['manana' => 2, 'tarde' => 0, 'noche' => 0]]),
+        indicadoConfirmado($this->farmaco),
+        ['farmaco_id' => null, 'nombre_libre' => '[DEMO] Añadidina', 'cantidad' => 1, 'unidad' => 'comprimido', 'horas' => ['21:00'], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido'],
     ]));
 
     $this->artisan('alertas:generar')->assertSuccessful();

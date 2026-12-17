@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Profesionales;
 
+use App\Enums\Profesion;
 use App\Enums\Rol;
 use App\Filament\Resources\Profesionales\Pages\CreateProfesional;
 use App\Filament\Resources\Profesionales\Pages\EditProfesional;
@@ -82,6 +83,13 @@ class ProfesionalResource extends Resource
                         ->native(false)
                         ->disabled(fn (?User $record): bool => $record?->is(auth()->user()) ?? false)
                         ->helperText('El superadministrador accede solo a esta administración. El administrador de centro llega en la Fase 2.'),
+                    Select::make('profesion')
+                        ->label('Profesión')
+                        ->options(collect(Profesion::cases())->mapWithKeys(fn (Profesion $profesion): array => [$profesion->value => $profesion->etiqueta()])->all())
+                        ->required()
+                        ->visible(fn (Get $get): bool => self::valorRol($get('rol')) === Rol::Medico)
+                        ->native(false)
+                        ->helperText('Es informativa: no cambia lo que puede hacer en el panel.'),
                     Select::make('centro_id')
                         ->label('Centro')
                         ->options(fn (): array => Centro::query()->where('activo', true)->orderBy('nombre')->pluck('nombre', 'id')->all())
@@ -118,6 +126,11 @@ class ProfesionalResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (Rol $state): string => $state->etiqueta())
                     ->color(fn (Rol $state): string => $state === Rol::Superadmin ? 'primary' : 'gray'),
+                TextColumn::make('profesion')
+                    ->label('Profesión')
+                    ->formatStateUsing(fn (Profesion $state): string => $state->etiqueta())
+                    ->placeholder('—')
+                    ->sortable(),
                 TextColumn::make('centro.nombre')
                     ->label('Centro')
                     ->placeholder('—')

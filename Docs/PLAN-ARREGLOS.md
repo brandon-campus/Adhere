@@ -67,49 +67,49 @@ Va antes que la ficha porque el botón "Editar" depende de estos datos. Hoy la c
 - [x] Sacar "Tomas extra" de la tabla y mostrar debajo "Sobreuso/dosis extra (x dosis)", solo cuando haya.
 - [x] Quitar los dos bloques de textos explicativos.
 - [x] "Intervenciones realizadas": quitar el formulario y mostrar solo las de Adhere.
-- [ ] Ajustar el prompt de n8n para que sean etiquetas breves ("Educación sobre enalapril").
+- [x] Ajustar el prompt de n8n para que sean etiquetas breves ("Educación sobre enalapril").
 - [x] Fijar "Volver al listado" a la izquierda al desplazarse.
 - [x] Quitar las alertas de la barra lateral y detener la tarea `alertas:generar`.
 
 ## Fase 4 — Listado, altas y profesionales
 
-- [ ] Listado: quitar "Nombre oculto"; el ojo cambia el código por el nombre.
-- [ ] Listado: columna "Barreras detectadas" (solo el número, con el mismo cálculo de la Fase 1).
-- [ ] Listado: la casilla "Check paciente" deja de ser clicable. Su contenido nuevo está en la Fase 9.
-- [ ] Alta de paciente: ofrecer Imprimir y Compartir en el momento. Que sigan visibles en la ficha hasta el primer acceso **ya funciona**.
-- [ ] Profesionales: campo "Profesión" (Doctor/a, Enfermero/a, Farmacéutico/a). Es un dato aparte del rol, para no tocar los permisos.
+- [x] Listado: quitar "Nombre oculto"; el ojo cambia el código por el nombre.
+- [x] Listado: columna "Barreras detectadas" (solo el número, con el mismo cálculo de la Fase 1).
+- [x] Listado: la casilla "Check paciente" deja de ser clicable. Su contenido nuevo está en la Fase 9.
+- [x] Alta de paciente: ofrecer Imprimir y Compartir en el momento. Que sigan visibles en la ficha hasta el primer acceso **ya funciona**.
+- [x] Profesionales: campo "Profesión" (Doctor/a, Enfermero/a, Farmacéutico/a). Es un dato aparte del rol, para no tocar los permisos.
 - [ ] Correo de bienvenida al médico: **ya existe** (enlace de un solo uso, 72 h), pero está oculto porque no hay correo configurado. 🔒
 
 ## Fase 5 — App: registro y tratamiento
 
 Registro:
-- [ ] Quitar "Tipo de pantalla" (sencilla/completa), también de Ajustes. Se mantiene el tamaño de letra; todos pasan a la vista completa.
-- [ ] Quitar el aviso "Cada 15 días". Quien lo tenga pasa a semanal.
-- [ ] Textos: horas orientativas, "Tu médico te ha indicado…" debajo de "Tus medicamentos", "Añade tus medicamentos" solo si el médico no cargó ninguno, y fuera "Pauta indicada por tu profesional".
-- [ ] Tratamiento indicado por el médico: el paciente **solo cambia la hora**. Hay que bloquearlo también en el servidor, no solo ocultar los campos.
-- [ ] Suplementos: solo el nombre, en el registro y en Tratamiento.
+- [x] Quitar "Tipo de pantalla" (sencilla/completa), también de Ajustes. Se mantiene el tamaño de letra; todos pasan a la vista completa.
+- [x] Quitar el aviso "Cada 15 días". Quien lo tenga pasa a semanal.
+- [x] Textos: horas orientativas, "Tu médico te ha indicado…" debajo de "Tus medicamentos", "Añade tus medicamentos" solo si el médico no cargó ninguno, y fuera "Pauta indicada por tu profesional".
+- [x] Tratamiento indicado por el médico: el paciente **solo cambia la hora**. Hay que bloquearlo también en el servidor, no solo ocultar los campos.
+- [x] Suplementos: solo el nombre, en el registro y en Tratamiento.
 
 Pantalla Tratamiento:
-- [ ] Quitar la pauta del encabezado y añadir al final "Mi pauta": unidades por dosis y cada 24 h / 12 h / 8 h.
-- [ ] Texto del inventario: "Te avisamos cuando se estén terminando".
-- [ ] "Modificar alarmas" → "Modificar horario de las tomas", solo con las horas.
+- [x] Quitar la pauta del encabezado y añadir al final "Mi pauta": unidades por dosis y cada 24 h / 12 h / 8 h.
+- [x] Texto del inventario: "Te avisamos cuando se estén terminando".
+- [x] "Modificar alarmas" → "Modificar horario de las tomas", solo con las horas.
 
 ## Fase 6 — Registro de tomas y notificaciones
 
 - [x] "No la tomé": una sola opción. "Otro motivo" reemplaza la lista por las cuatro nuevas; "Otra cosa distinta" ofrece "Cuéntaselo al asistente".
 - [x] Confirmación nueva: "Anotado. Gracias por contárnoslo…", con "Resolver dudas con el asistente" y "Volver al inicio".
-- [ ] Registro diario consolidado (aviso diario): lista por mañana/tarde/noche, marcadas por defecto, motivo al desmarcar, vuelta a la lista y "Finalizar el registro". Todo se guarda junto al finalizar.
-- [ ] Hora del aviso diario 🔒. Hoy sale a las **08:00**: si todo viene marcado, el paciente confirmaría tomas que todavía no hizo y la adherencia saldría inflada. Propuesta: enviarlo a las 21:30 y no marcar las tomas futuras.
+- [x] Registro diario consolidado (aviso diario): lista por mañana/tarde/noche, marcadas por defecto, motivo al desmarcar, vuelta a la lista y "Finalizar el registro". Todo se guarda junto al finalizar.
+- [x] Hora del aviso diario: pasa de las 08:00 a las **21:30**, y las tomas que todavía no tocan no vienen marcadas, para no inflar la adherencia. Falta que Paula confirme la hora. 🔒
 - [ ] Notificaciones push en producción: cargar las claves VAPID y comprobar que el Scheduler está encendido en Laravel Cloud. Las claves no estaban en las variables que configuramos, así que lo más probable es que hoy no llegue ningún aviso.
 - [ ] Aplicar el documento unificado de notificaciones. 🔒
 
 ## Fase 7 — Asistente, enfermedad y diseño
 
-- [ ] Las dos bienvenidas nuevas (primera vez y siguientes).
-- [ ] Quitar el texto inferior y bajar la barra en móvil. El aviso de alarma con el 112 **ya existe** y se mantiene; se añade "acude a tu médico".
+- [x] Las dos bienvenidas nuevas (primera vez y siguientes).
+- [x] Quitar el texto inferior y bajar la barra en móvil. El aviso de alarma con el 112 **ya existe** y se mantiene; se añade "acude a tu médico".
 - [ ] Icono: el robot de Adhere. 🔒
-- [ ] "Mi enfermedad": un bloque diferenciado por enfermedad, contenidos en desplegables y tarjetas del mismo tamaño.
-- [ ] Quitar el título superior de cada pestaña (se conserva para lectores de pantalla) y reducir el nombre del fármaco.
+- [x] "Mi enfermedad": un bloque diferenciado por enfermedad, contenidos en desplegables y tarjetas del mismo tamaño.
+- [x] Quitar el título superior de cada pestaña (se conserva para lectores de pantalla) y reducir el nombre del fármaco.
 
 ## Fase 8 — Aviso legal y privacidad
 

@@ -6,9 +6,11 @@ use App\Enums\DimensionOms;
 use App\Enums\MenuBarrera;
 use Database\Factories\BarreraFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Spatie\Translatable\HasTranslations;
 
 /**
@@ -47,6 +49,21 @@ class Barrera extends Model
     public function nombreClinico(): string
     {
         return filled($this->nombre) ? $this->nombre : (string) $this->texto;
+    }
+
+    /**
+     * Motivos activos que se ofrecen al paciente, agrupados por la lista en la que aparecen.
+     *
+     * @return Collection<string, EloquentCollection<int, Barrera>>
+     */
+    public static function opcionesPaciente(): Collection
+    {
+        return self::query()
+            ->where('activa', true)
+            ->whereNotNull('menu')
+            ->orderBy('orden')
+            ->get()
+            ->groupBy(fn (Barrera $barrera): string => $barrera->menu->value);
     }
 
     /**

@@ -19,7 +19,7 @@
         ]]);
     @endphp
 
-    <div class="overflow-hidden rounded-[1.75rem] bg-white shadow-card" x-data="listadoPacientes(@js($datosFiltro))" @keydown.escape.window="revisando = null">
+    <div class="overflow-hidden rounded-[1.75rem] bg-white shadow-card" x-data="listadoPacientes(@js($datosFiltro))">
         {{-- Buscador --}}
         <div class="border-b border-[#E3E9F1] px-9 py-6">
             <label for="buscar" class="sr-only">{{ __('Buscar por ID, tratamiento o nombre local') }}</label>
@@ -74,6 +74,7 @@
                             <th scope="col" class="px-6">{{ __('Nº fármacos') }}</th>
                             <th scope="col" class="px-6">{{ __('Adherencia') }}</th>
                             <th scope="col" class="px-6">{{ __('Tendencia') }}</th>
+                            <th scope="col" class="px-6 text-center">{{ __('Barreras detectadas') }}</th>
                             <th scope="col" class="px-6">{{ __('Fase') }}</th>
                             <th scope="col" class="px-6 text-center">{{ __('Check paciente') }}</th>
                         </tr>
@@ -88,7 +89,9 @@
                             <tr x-show="visible(@js($paciente->codigo))" class="cursor-pointer border-t border-[#E3E9F1] transition hover:bg-[#FAFCFE]" @click="window.location = @js($url)">
                                 <td class="px-6 py-6 align-middle" x-data="nombreLocal(@js($paciente->codigo))">
                                     <div class="flex items-center gap-2">
-                                        <a href="{{ $url }}" class="font-mono text-base font-bold text-[#0B1220] hover:underline" @click.stop>{{ $paciente->codigo }}</a>
+                                        {{-- El ojo cambia el código por el nombre (anotado solo en este navegador) --}}
+                                        <a href="{{ $url }}" class="text-base font-bold text-[#0B1220] hover:underline" :class="mostrarNombre || 'font-mono'" @click.stop
+                                           x-text="mostrarNombre ? nombre : @js($paciente->codigo)">{{ $paciente->codigo }}</a>
                                         <button type="button" class="flex size-7 items-center justify-center rounded-full text-[#64748B] hover:bg-fondo hover:text-navy"
                                                 @click.stop="alternar()" :aria-pressed="visible" aria-label="{{ __('Mostrar u ocultar el nombre') }}">
                                             <x-lucide-eye class="size-[18px]" x-show="!visible" aria-hidden="true" />
@@ -96,8 +99,6 @@
                                         </button>
                                     </div>
                                     <span class="mt-1 block text-sm font-bold tracking-wide text-[#475569] uppercase">{{ $paciente->enfermedades->map->nombre->join(', ') }}</span>
-                                    <span class="mt-0.5 block text-sm text-[#64748B]" x-show="!visible || (!editando && !nombre)">{{ __('Nombre oculto') }}</span>
-                                    <span class="mt-0.5 block text-sm font-medium text-texto" x-show="visible && !editando && nombre" x-cloak x-text="nombre"></span>
                                     <form x-show="visible && editando" x-cloak class="mt-1 flex gap-1" @click.stop @submit.prevent="guardar()">
                                         <label class="sr-only" for="nombre-{{ $paciente->codigo }}">{{ __('Nombre (solo en este navegador)') }}</label>
                                         <input id="nombre-{{ $paciente->codigo }}" x-model="nombre" class="campo min-h-8 px-2 text-sm" placeholder="{{ __('Solo en este navegador') }}">
@@ -133,6 +134,7 @@
                                     </span>
                                     @endif
                                 </td>
+                                <td class="px-6 py-6 text-center text-[22px] font-bold text-[#0B1220] tnum">{{ $fila['barreras'] }}</td>
                                 <td class="px-6 py-6">
                                     @if ($fila['fase'] === 'pendiente')
                                         <span class="inline-flex rounded-full bg-[#F0F4F9] px-3.5 py-1 text-sm font-semibold whitespace-nowrap text-[#475569]" title="{{ __('Aún no ha introducido el código en la app') }}">{{ __('Pendiente de registro') }}</span>
@@ -146,17 +148,8 @@
                                     @endif
                                 </td>
                                 <td class="px-6 py-6 text-center">
-                                    @if ($fila['revisado_hoy'])
-                                        <span class="inline-flex size-12 items-center justify-center rounded-xl bg-[#EEF7E6] text-[#3F7D1A]" title="{{ __('Revisado hoy') }}" @click.stop>
-                                            <x-lucide-check class="size-5 stroke-[2.5]" aria-hidden="true" /><span class="sr-only">{{ __('Revisado hoy') }}</span>
-                                        </span>
-                                    @else
-                                        <button type="button" class="inline-flex size-12 items-center justify-center rounded-xl bg-[#F0F4F9] text-[#475569] shadow-sm transition hover:bg-[#E3E9F1] hover:text-navy"
-                                                @click.stop="revisando = @js(['codigo' => $paciente->codigo, 'url' => route('clinico.pacientes.revision', $paciente)])"
-                                                aria-label="{{ __('Registrar revisión de :codigo', ['codigo' => $paciente->codigo]) }}">
-                                            <x-lucide-plus class="size-5" aria-hidden="true" />
-                                        </button>
-                                    @endif
+                                    {{-- Solo informativa: mostrará lo que responda el paciente sobre cómo se encuentra (aún no se le pregunta) --}}
+                                    <span class="text-base text-[#64748B]" title="{{ __('Sin respuesta del paciente') }}"><span aria-hidden="true">—</span><span class="sr-only">{{ __('Sin respuesta del paciente') }}</span></span>
                                 </td>
                             </tr>
                         @endforeach
@@ -170,24 +163,5 @@
             </div>
         </div>
 
-        {{-- Ventana: registrar revisión ("Check paciente") --}}
-        <template x-if="revisando">
-            <div>
-                <div class="fixed inset-0 z-40 bg-navy/50" @click="revisando = null"></div>
-                <div class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-6">
-                    <form method="POST" :action="revisando.url" class="card pointer-events-auto w-full max-w-md p-7 shadow-flotante" role="dialog" aria-modal="true" aria-labelledby="t-revision" x-trap.noscroll="true">
-                        @csrf
-                        <h2 id="t-revision" class="text-xl font-bold">{{ __('Registrar revisión') }} · <span class="font-mono" x-text="revisando.codigo"></span></h2>
-                        <p class="mt-1 text-sm text-muted">{{ __('Queda anotada hoy en las intervenciones del paciente.') }}</p>
-                        <label for="observacion" class="campo-label mt-5 text-sm">{{ __('Observación') }} <span class="font-normal text-muted">({{ __('opcional') }})</span></label>
-                        <textarea id="observacion" name="observacion" class="campo min-h-24 py-2.5 text-sm" maxlength="1000"></textarea>
-                        <div class="mt-5 flex justify-end gap-3">
-                            <button type="button" class="btn-secundario" @click="revisando = null">{{ __('Cancelar') }}</button>
-                            <button type="submit" class="btn-primario">{{ __('Registrar revisión') }}</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </template>
     </div>
 </x-layouts.clinico>

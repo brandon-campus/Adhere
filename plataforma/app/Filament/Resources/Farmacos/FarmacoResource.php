@@ -96,7 +96,7 @@ class FarmacoResource extends Resource
                         ->columns(3),
                 ]),
             Section::make('Información para el paciente')
-                ->description('Cada apartado se muestra en «Tratamiento». En la vista sencilla solo aparece «¿Para qué sirve?».')
+                ->description('Cada apartado se muestra en «Tratamiento».')
                 ->schema([
                     Traducible::pestanas(fn (string $idioma, bool $principal): array => [
                         Textarea::make("para_que_sirve.{$idioma}")->label('¿Para qué sirve?')->rows(3),

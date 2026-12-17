@@ -3,8 +3,8 @@
 {{-- Editor de medicamentos (registro del paciente y tratamiento indicado por el profesional).
      Debe estar dentro de un x-data que incluya editorTratamientos().
      - porMomentos (profesional): pauta Mañana · Tarde · Noche con unidades; sin horas.
-     - Registro del paciente: lo indicado por el profesional muestra la pauta y pide la hora de cada momento;
-       lo que añade el paciente lleva cantidad y horas libres.
+     - Registro del paciente: lo indicado por el profesional muestra la pauta y solo pide la hora de cada momento
+       (no se puede quitar ni cambiar; el servidor también lo impide); lo que añade el paciente lleva cantidad y horas libres.
      - unico (ficha del paciente): un solo medicamento, sin "Quitar" ni "Añadir medicamento". --}}
 @php
     $unidades = [
@@ -25,7 +25,7 @@
             <div class="card p-4">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-bold tracking-wide text-muted uppercase">{{ __('Medicamento') }} <span x-text="i + 1"></span></span>
-                    <button type="button" x-show="{{ $unico ? 'false' : 'tratamientos.length > '.($requerido ? 1 : 0) }}" class="btn-texto min-h-10 text-critico" @click="tratamientos.splice(i, 1)">
+                    <button type="button" x-show="{{ $unico ? 'false' : '!t.indicado && tratamientos.length > '.($requerido ? 1 : 0) }}" class="btn-texto min-h-10 text-critico" @click="tratamientos.splice(i, 1)">
                         <template x-if="t.tratamiento_id"><span class="inline-flex items-center gap-1"><x-lucide-pause class="size-4" aria-hidden="true" />{{ __('Suspender') }}</span></template>
                         <template x-if="!t.tratamiento_id"><span class="inline-flex items-center gap-1"><x-lucide-trash-2 class="size-4" aria-hidden="true" />{{ __('Quitar') }}</span></template>
                     </button>
@@ -135,8 +135,7 @@
                             <input type="hidden" :name="`tratamientos[${i}][unidad]`" :value="t.unidad">
                             <input type="hidden" :name="`tratamientos[${i}][a_demanda]`" value="1">
                             <div class="rounded-lg border border-borde bg-white px-4 py-3">
-                                <p class="text-sm font-semibold text-muted">{{ __('Pauta indicada por tu profesional') }}</p>
-                                <p class="mt-1 text-lg font-bold text-navy">{{ __('A demanda') }}</p>
+                                <p class="text-lg font-bold text-navy">{{ __('A demanda') }}</p>
                                 <p class="text-sm text-muted">{{ __('Sin horario fijo: registra cada toma desde «Registrar toma» cuando la uses.') }}</p>
                             </div>
                         </div>
@@ -148,12 +147,14 @@
                             <input type="hidden" :name="`tratamientos[${i}][unidad]`" :value="t.unidad">
                             <template x-for="m in momentosDelDia" :key="m"><input type="hidden" :name="`tratamientos[${i}][momentos][${m}]`" :value="t.momentos[m]"></template>
                             <div class="rounded-lg border border-borde bg-white px-4 py-3">
-                                <p class="text-sm font-semibold text-muted">{{ __('Pauta indicada por tu profesional') }}</p>
-                                <p class="mt-1 text-lg font-bold text-navy tnum" x-text="pautaCorta(t.momentos)"></p>
+                                <p class="text-lg font-bold text-navy tnum" x-text="pautaCorta(t.momentos)"></p>
                                 <p class="text-sm text-muted">{{ __('Mañana - tarde - noche') }}</p>
+                                <p class="mt-1 text-sm text-muted" x-show="t.dias.length < 7">{{ __('Días') }}: <span x-text="t.dias.map((d) => @js(collect($dias)->map(fn ($d) => $d[0]))[d]).join(' ')"></span></p>
+                                <p class="mt-1 text-sm text-muted" x-show="t.duracion_unidad !== 'indefinido'">{{ __('Duración') }}: <span x-text="t.duracion_valor + ' ' + (@js(['dias' => __('días'), 'semanas' => __('semanas'), 'meses' => __('meses')])[t.duracion_unidad] ?? '')"></span></p>
                             </div>
                             <fieldset>
                                 <legend class="campo-label text-sm">{{ __('¿A qué hora la tomas?') }}</legend>
+                                <span class="campo-ayuda">{{ __('Referencia orientativa para el aviso; no tiene que ser exacta.') }}</span>
                                 <div class="space-y-2">
                                     @foreach (\App\Support\Momentos::MOMENTOS as $momento)
                                         <div class="grid grid-cols-[1fr_8rem] items-center gap-3" x-show="Number(t.momentos.{{ $momento }}) > 0">
@@ -191,6 +192,7 @@
 
                     <div>
                         <span class="campo-label text-sm">{{ __('Horas') }}</span>
+                        <span class="campo-ayuda">{{ __('Referencia orientativa para el aviso; no tiene que ser exacta.') }}</span>
                         <div class="space-y-2">
                             <template x-for="(h, hi) in t.horas" :key="hi">
                                 <div class="flex gap-2">
@@ -205,7 +207,8 @@
                     </template>
                     @endif
 
-                    <div>
+                    {{-- Lo indicado por el profesional no cambia de días ni de duración --}}
+                    <div x-show="!t.indicado">
                         <span class="campo-label text-sm" :id="`dias-${t.uid}`">{{ __('Días') }}</span>
                         <div class="flex justify-between gap-1" role="group" :aria-labelledby="`dias-${t.uid}`">
                             @foreach ($dias as $n => [$corto, $largo])
@@ -216,7 +219,7 @@
                         </div>
                     </div>
 
-                    <div>
+                    <div x-show="!t.indicado">
                         <span class="campo-label text-sm">{{ __('Duración') }}</span>
                         <div class="grid grid-cols-[6rem_1fr] gap-3">
                             <input type="number" min="1" inputmode="numeric" class="campo tnum" :name="`tratamientos[${i}][duracion_valor]`" x-model="t.duracion_valor"

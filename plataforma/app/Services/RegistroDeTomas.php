@@ -104,20 +104,62 @@ class RegistroDeTomas
      *
      * @throws TomaNoRegistrableException
      */
-    public function marcarNoTomada(Toma $toma, Paciente $paciente, ?int $barreraId): void
+    public function marcarNoTomada(Toma $toma, Paciente $paciente, ?int $barreraId, OrigenToma $origen = OrigenToma::App): void
     {
         $this->asegurarRegistrable($toma);
 
-        DB::transaction(function () use ($toma, $paciente, $barreraId): void {
+        DB::transaction(function () use ($toma, $paciente, $barreraId, $origen): void {
             $toma->update([
                 'estado' => EstadoToma::NoTomada,
                 'registrada_en' => now(),
                 'registrada_por_type' => $paciente->getMorphClass(),
                 'registrada_por_id' => $paciente->id,
-                'origen' => OrigenToma::App,
+                'origen' => $origen,
             ]);
 
             TomaBarrera::query()->create(['toma_id' => $toma->id, 'barrera_id' => $barreraId]);
+        });
+    }
+
+    /**
+     * Registro diario: guarda juntas las respuestas de varias tomas. No avisa de duplicados, porque dos
+     * tomas del mismo medicamento se registran a la vez. Las que ya no se pueden registrar (por ejemplo,
+     * porque se envió dos veces) se dejan como están.
+     *
+     * @param  array<int, array{tomada: bool, barrera_id: int|null}>  $respuestas  por id de toma
+     * @return list<int> ids de las tomas registradas
+     */
+    public function registrarVarias(Paciente $paciente, array $respuestas): array
+    {
+        return DB::transaction(function () use ($paciente, $respuestas): array {
+            $tomas = Toma::query()
+                ->whereKey(array_keys($respuestas))
+                ->whereRelation('tratamiento', 'paciente_id', $paciente->id)
+                ->with('tratamiento')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            $registradas = [];
+
+            foreach ($tomas as $toma) {
+                try {
+                    $this->asegurarRegistrable($toma);
+                } catch (TomaNoRegistrableException) {
+                    continue;
+                }
+
+                $respuesta = $respuestas[$toma->id];
+
+                if ($respuesta['tomada']) {
+                    $this->marcarTomada($toma, $paciente, OrigenToma::RegistroDiario, confirmarDuplicado: true);
+                } else {
+                    $this->marcarNoTomada($toma, $paciente, $respuesta['barrera_id'], OrigenToma::RegistroDiario);
+                }
+
+                $registradas[] = $toma->id;
+            }
+
+            return $registradas;
         });
     }
 
@@ -130,7 +172,7 @@ class RegistroDeTomas
      */
     public function asegurarRegistrable(Toma $toma): void
     {
-        if (! in_array($toma->estado, [EstadoToma::Pendiente, EstadoToma::SinRegistro], true)) {
+        if (! $toma->sinRespuesta()) {
             throw new TomaNoRegistrableException(__('Esta toma ya está registrada.'));
         }
 

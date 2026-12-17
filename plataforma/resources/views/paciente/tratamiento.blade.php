@@ -5,52 +5,52 @@
             5 => [__('V'), __('Viernes')], 6 => [__('S'), __('Sábado')], 7 => [__('D'), __('Domingo')],
         ];
         $secciones = [
-            ['para_que_sirve', __('¿Para qué sirve?'), 'circle-help', false],
-            ['si_no_lo_tomo', __('Qué ocurre si no lo tomo'), 'calendar-x', true],
-            ['como_se_administra', __('Cómo se administra'), 'clipboard-list', true],
-            ['efectos_secundarios', __('Efectos secundarios'), 'shield-alert', true],
-            ['otras_formas', __('Otras formas farmacéuticas'), 'layers', true],
+            ['para_que_sirve', __('¿Para qué sirve?'), 'circle-help'],
+            ['si_no_lo_tomo', __('Qué ocurre si no lo tomo'), 'calendar-x'],
+            ['como_se_administra', __('Cómo se administra'), 'clipboard-list'],
+            ['efectos_secundarios', __('Efectos secundarios'), 'shield-alert'],
+            ['otras_formas', __('Otras formas farmacéuticas'), 'layers'],
         ];
         $indice = $actual ? $tratamientos->search(fn ($t) => $t->id === $actual->id) : 0;
         $anterior = $tratamientos->count() > 1 ? $tratamientos[($indice - 1 + $tratamientos->count()) % $tratamientos->count()] : null;
         $siguiente = $tratamientos->count() > 1 ? $tratamientos[($indice + 1) % $tratamientos->count()] : null;
         $pauta = $actual?->pautaVigente;
-        $resumenDias = $pauta ? (count($pauta->dias) === 7 ? __('todos los días') : collect($pauta->dias)->map(fn ($d) => $dias[$d][0])->join(' ')) : '';
         $farmaco = $actual?->farmaco;
         $pendienteRevision = $farmaco?->pendiente_revision;
-        // Se abre "Modificar alarmas" si hubo errores o si viene del aviso "Tu profesional ha actualizado…" (?alarmas=1).
-        $hojaInicial = $errors->hasAny(['horas', 'horas.*', 'horas_momentos', 'horas_momentos.*', 'dias', 'duracion_valor'])
+        // Se abre "Modificar horario de las tomas" si hubo errores o si viene del aviso "Tu profesional ha actualizado…" (?alarmas=1).
+        $hojaInicial = $errors->hasAny(['horas', 'horas.*', 'horas_momentos', 'horas_momentos.*'])
             || (request()->boolean('alarmas') && $pauta !== null) ? 'alarmas' : null;
         // Pauta indicada por el profesional (Mañana · Tarde · Noche): el paciente solo elige la hora de cada momento.
         $porMomentos = (bool) $pauta?->porMomentos();
         // A demanda: sin horario ni alarmas; las tomas se registran desde "Registrar toma".
         $aDemanda = (bool) $pauta?->a_demanda;
         $hojaInicial = $aDemanda ? null : $hojaInicial;
-        $dosisPauta = match (true) {
-            $aDemanda => $pauta->corta(),
-            $porMomentos => $pauta->corta().' ('.__('mañana - tarde - noche').')',
-            default => $actual?->dosis(),
-        };
+        // Cantidad por toma: una sola si es igual en todos los momentos; si no, la de cada uno.
+        $cantidades = $porMomentos ? collect(\App\Support\Momentos::MOMENTOS)->filter(fn ($m) => isset($pauta->momentos[$m]))->mapWithKeys(fn ($m) => [$m => (float) $pauta->momentos[$m]['cantidad']]) : collect();
+        $cantidadUnica = $cantidades->unique()->count() <= 1;
     @endphp
 
     <div x-data="{ hoja: @js($hojaInicial) }" @keydown.escape.window="hoja = null">
-        <header class="app-header">{{ __('Tratamiento') }}</header>
+        <h1 class="sr-only">{{ __('Tratamiento') }}</h1>
 
         @if (! $actual)
-            <p class="card mx-5 p-5 text-muted lg:mx-0">{{ __('No tienes medicamentos activos.') }}</p>
+            <div class="space-y-4 px-5 pt-5 pb-6 lg:px-0 lg:pt-10">
+                <p class="card p-5 text-muted">{{ __('No tienes medicamentos activos.') }}</p>
+                <x-paciente.suplementos :$suplementos />
+            </div>
         @else
-            <div class="space-y-4 px-5 pb-6 lg:px-0">
+            <div class="space-y-4 px-5 pt-5 pb-6 lg:px-0 lg:pt-10">
                 {{-- Selector de medicamento --}}
                 <section class="flex items-center gap-2">
                     @if ($anterior)
                         <a href="{{ route('paciente.tratamiento', ['t' => $anterior->id]) }}" wire:navigate class="btn-secundario size-12 shrink-0 px-0" aria-label="{{ __('Medicamento anterior') }}"><x-lucide-chevron-left class="size-5" aria-hidden="true" /></a>
                     @endif
                     <div class="flex-1 text-center">
-                        <h1 class="flex items-center justify-center gap-2 text-xl font-bold uppercase">
+                        <h2 class="flex items-center justify-center gap-2 text-base font-bold uppercase">
                             <x-lucide-pill class="size-5 text-salud-600" aria-hidden="true" />{{ $farmaco->nombre_comercial }}
-                        </h1>
+                        </h2>
                         <p class="text-muted">
-                            {{ collect([$actual->concentracionVigente(), $actual->formaYMarca(), $dosisPauta, $pauta ? implode(' · ', $pauta->horas) : null, $resumenDias])->filter()->join(' · ') }}
+                            {{ collect([$actual->concentracionVigente(), $actual->formaYMarca()])->filter()->join(' · ') }}
                         </p>
                         @if ($tratamientos->count() > 1)
                             <p class="mt-1 text-sm text-muted">{{ __(':actual de :total', ['actual' => $indice + 1, 'total' => $tratamientos->count()]) }}</p>
@@ -69,11 +69,11 @@
                                 <p>{{ __('Tu profesional sanitario revisará este medicamento. Cuando lo haga, aquí verás su información.') }}</p>
                             </div>
                         @else
-                            {{-- Información del fármaco (la vista sencilla solo muestra "¿Para qué sirve?") --}}
+                            {{-- Información del fármaco --}}
                             <section class="card divide-y divide-borde overflow-hidden" aria-label="{{ __('Información del medicamento') }}">
-                                @foreach ($secciones as [$campo, $titulo, $icono, $soloCompleta])
+                                @foreach ($secciones as [$campo, $titulo, $icono])
                                     @if (filled($farmaco->{$campo}))
-                                        <details class="group {{ $soloCompleta ? 'solo-completa' : '' }}">
+                                        <details class="group">
                                             <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold text-navy hover:bg-fondo">
                                                 <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-fondo"><x-dynamic-component :component="'lucide-'.$icono" class="size-4" aria-hidden="true" /></span>
                                                 <span class="flex-1">{{ $titulo }}</span>
@@ -84,7 +84,7 @@
                                     @endif
                                 @endforeach
                                 @if ($farmaco->revisado_at || $farmaco->fuente)
-                                    <p class="solo-completa px-4 py-3 text-sm text-muted">
+                                    <p class="px-4 py-3 text-sm text-muted">
                                         {{ collect([$farmaco->revisado_at ? __('Información revisada el :fecha', ['fecha' => $farmaco->revisado_at->format('d/m/Y')]) : null, $farmaco->fuente])->filter()->join(' · ') }}
                                     </p>
                                 @endif
@@ -93,8 +93,8 @@
                     </div>
 
                     <div class="space-y-4 lg:sticky lg:top-10">
-                        {{-- Inventario (vista completa) --}}
-                        <section class="card solo-completa p-4" aria-labelledby="titulo-inv" x-data="{ editando: @js($actual->inventario === null || $errors->has('inventario')) }">
+                        {{-- Inventario --}}
+                        <section class="card p-4" aria-labelledby="titulo-inv" x-data="{ editando: @js($actual->inventario === null || $errors->has('inventario')) }">
                             <div class="flex items-center gap-3">
                                 <span class="flex size-8 items-center justify-center rounded-full bg-fondo text-navy"><x-lucide-package class="size-4" aria-hidden="true" /></span>
                                 <h2 id="titulo-inv" class="flex-1 font-sans text-base font-semibold text-navy">{{ __('Inventario') }}</h2>
@@ -120,14 +120,58 @@
                                     <button type="submit" class="btn-primario shrink-0">{{ __('Guardar') }}</button>
                                 </div>
                                 @error('inventario') <p class="campo-error" role="alert">{{ $message }}</p> @enderror
-                                <p class="mt-2 text-sm text-muted">{{ __('Se descontará automáticamente cada vez que registres una toma.') }}</p>
+                                <p class="mt-2 text-sm text-muted">{{ __('Te avisamos cuando se estén terminando.') }}</p>
                             </form>
                         </section>
 
                         @unless ($aDemanda)
                             <button type="button" class="btn-aviso min-h-14 w-full" @click="hoja = 'olvido'"><x-lucide-triangle-alert class="size-5" aria-hidden="true" />{{ __('He olvidado una toma') }}</button>
-                            <button type="button" class="btn-secundario min-h-14 w-full" @click="hoja = 'alarmas'"><x-lucide-bell class="size-5" aria-hidden="true" />{{ __('Modificar alarmas') }}</button>
+                            <button type="button" class="btn-secundario min-h-14 w-full" @click="hoja = 'alarmas'"><x-lucide-clock class="size-5" aria-hidden="true" />{{ __('Modificar horario de las tomas') }}</button>
                         @endunless
+
+                        <x-paciente.suplementos :$suplementos :tratamiento="$actual" />
+
+                        {{-- Mi pauta: cuánto y cada cuánto --}}
+                        @if ($pauta)
+                            <section class="card p-4" aria-labelledby="titulo-pauta">
+                                <h2 id="titulo-pauta" class="font-sans text-base font-semibold text-navy">{{ __('Mi pauta') }}</h2>
+                                @if ($aDemanda)
+                                    <p class="mt-2 text-lg font-bold text-navy">{{ __('A demanda') }}</p>
+                                    <p class="text-sm text-muted">{{ __('Sin horario fijo: registra cada toma desde «Registrar toma» cuando la uses.') }}</p>
+                                @else
+                                    <dl class="mt-2 space-y-2">
+                                        <div class="flex justify-between gap-3">
+                                            <dt class="text-muted">{{ __('En cada toma') }}</dt>
+                                            <dd class="text-right font-semibold">
+                                                @if ($cantidadUnica)
+                                                    {{ $actual->dosis($cantidades->first()) }}
+                                                @else
+                                                    @foreach ($cantidades as $momento => $cantidad)
+                                                        <span class="block">{{ \App\Support\Momentos::etiqueta($momento) }}: {{ $actual->dosis($cantidad) }}</span>
+                                                    @endforeach
+                                                @endif
+                                            </dd>
+                                        </div>
+                                        <div class="flex justify-between gap-3">
+                                            <dt class="text-muted">{{ __('Frecuencia') }}</dt>
+                                            <dd class="text-right font-semibold">{{ $pauta->frecuencia() }}</dd>
+                                        </div>
+                                        @if (count($pauta->dias) < 7)
+                                            <div class="flex justify-between gap-3">
+                                                <dt class="text-muted">{{ __('Días') }}</dt>
+                                                <dd class="text-right font-semibold">{{ collect($pauta->dias)->map(fn ($d) => $dias[$d][1])->join(', ') }}</dd>
+                                            </div>
+                                        @endif
+                                        @if ($pauta->fin)
+                                            <div class="flex justify-between gap-3">
+                                                <dt class="text-muted">{{ __('Hasta') }}</dt>
+                                                <dd class="text-right font-semibold tnum">{{ $pauta->fin->format('d/m/Y') }}</dd>
+                                            </div>
+                                        @endif
+                                    </dl>
+                                @endif
+                            </section>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -169,22 +213,17 @@
                 </div>
             </template>
 
-            {{-- Hoja: Modificar alarmas --}}
+            {{-- Hoja: Modificar horario de las tomas (solo las horas) --}}
             <template x-if="hoja === 'alarmas'">
                 <div>
                     <div class="velo" @click="hoja = null"></div>
                     <form method="POST" action="{{ route('paciente.tratamientos.pauta', $actual) }}" class="hoja max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="titulo-alarmas" x-trap.noscroll="true"
-                          x-data="{
-                              horas: @js(old('horas', $pauta?->horas ?? ['08:00'])),
-                              dias: @js(collect(old('dias', $pauta?->dias ?? [1, 2, 3, 4, 5, 6, 7]))->map(fn ($d) => (int) $d)->values()),
-                              unidad: @js(old('duracion_unidad', $pauta?->duracion_unidad ?? 'indefinido')),
-                              alternar(d) { this.dias.includes(d) ? (this.dias.length > 1 && (this.dias = this.dias.filter(x => x !== d))) : this.dias = [...this.dias, d].sort() },
-                          }">
+                          x-data="{ horas: @js(old('horas', $pauta?->horas ?? ['08:00'])) }">
                         @csrf
                         @method('PUT')
                         <div class="flex items-center justify-between">
                             <div>
-                                <h2 id="titulo-alarmas" class="text-xl font-bold">{{ __('Modificar alarmas') }}</h2>
+                                <h2 id="titulo-alarmas" class="text-xl font-bold">{{ __('Modificar horario de las tomas') }}</h2>
                                 <p class="text-muted">{{ $farmaco->nombre_comercial }}</p>
                             </div>
                             <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="hoja = null" aria-label="{{ __('Cerrar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
@@ -194,7 +233,7 @@
                             {{-- Pauta del profesional: una hora por momento con dosis; las unidades no se cambian aquí --}}
                             <fieldset class="mt-4">
                                 <legend class="campo-label">{{ __('¿A qué hora la tomas?') }}</legend>
-                                <span class="campo-ayuda">{{ __('Pauta indicada por tu profesional: :pauta', ['pauta' => $pauta->corta()]) }}</span>
+                                <span class="campo-ayuda">{{ __('Referencia orientativa para el aviso; no tiene que ser exacta.') }}</span>
                                 <div class="space-y-2">
                                     @foreach (\App\Support\Momentos::MOMENTOS as $momento)
                                         @php $datosMomento = $pauta->momentos[$momento] ?? null; @endphp
@@ -214,6 +253,7 @@
                         @else
                         <div class="mt-4">
                             <span class="campo-label">{{ __('Horas') }}</span>
+                            <span class="campo-ayuda">{{ __('Referencia orientativa para el aviso; no tiene que ser exacta.') }}</span>
                             <div class="space-y-2">
                                 <template x-for="(h, i) in horas" :key="i">
                                     <div class="flex gap-2">
@@ -225,33 +265,6 @@
                             <button type="button" class="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B8C2D0] font-semibold text-navy" @click="horas.push('20:00')"><x-lucide-plus class="size-4" aria-hidden="true" />{{ __('Añadir hora') }}</button>
                         </div>
                         @endif
-
-                        <div class="mt-5">
-                            <span class="campo-label" id="dias-label">{{ __('Días de la semana') }}</span>
-                            <template x-for="d in dias" :key="d"><input type="hidden" name="dias[]" :value="d"></template>
-                            <div class="flex justify-between gap-1" role="group" aria-labelledby="dias-label">
-                                @foreach ($dias as $n => [$corto, $largo])
-                                    <button type="button" class="flex aspect-square max-w-12 flex-1 items-center justify-center rounded-full border-2 font-bold"
-                                            :class="dias.includes({{ $n }}) ? 'border-navy bg-navy text-white' : 'border-borde bg-white text-muted'"
-                                            :aria-pressed="dias.includes({{ $n }})" aria-label="{{ $largo }}" @click="alternar({{ $n }})">{{ $corto }}</button>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div class="mt-5">
-                            <span class="campo-label">{{ __('Duración') }}</span>
-                            <div class="grid grid-cols-[6rem_1fr] gap-3">
-                                <input type="number" min="1" inputmode="numeric" name="duracion_valor" class="campo tnum" value="{{ old('duracion_valor', $pauta?->duracion_valor) }}"
-                                       :disabled="unidad === 'indefinido'" aria-label="{{ __('Cantidad de duración') }}">
-                                <select name="duracion_unidad" class="campo" x-model="unidad" aria-label="{{ __('Unidad de duración') }}">
-                                    <option value="indefinido">{{ __('Sin fecha de fin') }}</option>
-                                    <option value="dias">{{ __('Días') }}</option>
-                                    <option value="semanas">{{ __('Semanas') }}</option>
-                                    <option value="meses">{{ __('Meses') }}</option>
-                                </select>
-                            </div>
-                            <p class="mt-2 text-sm text-muted">{{ __('La duración empieza a contar desde hoy.') }}</p>
-                        </div>
 
                         @if ($errors->any())
                             <ul class="mt-3" role="alert">

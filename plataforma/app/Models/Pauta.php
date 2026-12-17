@@ -81,6 +81,41 @@ class Pauta extends Model
     }
 
     /**
+     * Frecuencia para el paciente: "cada 24 h", "cada 12 h", "cada 8 h". Si las tomas no están repartidas
+     * a lo largo del día, o no es a diario, "2 veces al día": decir "cada 12 h" sería incorrecto.
+     */
+    public function frecuencia(): string
+    {
+        $intervalo = $this->intervaloEnHoras();
+
+        return $intervalo !== null
+            ? __('cada :horas h', ['horas' => $intervalo])
+            : trans_choice(':count vez al día|:count veces al día', count($this->horas ?? []));
+    }
+
+    private function intervaloEnHoras(): ?int
+    {
+        $tomas = count($this->horas ?? []);
+
+        if (count($this->dias) < 7 || $tomas === 0 || 24 % $tomas !== 0) {
+            return null;
+        }
+
+        $intervalo = intdiv(24, $tomas);
+
+        if ($this->porMomentos()) {
+            // Mañana y noche son cada 12 h; mañana y tarde, o tarde y noche, no.
+            return $tomas === 2 && ! isset($this->momentos['manana'], $this->momentos['noche']) ? null : $intervalo;
+        }
+
+        // Horas libres: se admite una diferencia de hasta 2 horas.
+        $minutos = collect($this->horas)->map(fn (string $h): int => (int) substr($h, 0, 2) * 60 + (int) substr($h, 3, 2))->sort()->values();
+        $repartidas = $minutos->every(fn (int $m, int $i): bool => abs(($minutos->get($i + 1) ?? $minutos->first() + 1440) - $m - $intervalo * 60) <= 120);
+
+        return $repartidas ? $intervalo : null;
+    }
+
+    /**
      * tratamiento
      *
      * @return BelongsTo<Tratamiento, $this>

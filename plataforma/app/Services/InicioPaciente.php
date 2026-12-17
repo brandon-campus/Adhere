@@ -20,15 +20,8 @@ class InicioPaciente
      */
     public function datos(Paciente $paciente): array
     {
-        $tomasHoy = $paciente->tomas()
-            ->with('tratamiento.farmaco')
-            // Sin "Seguimiento en la app", el paciente no ve el medicamento (ni sus tomas de hoy).
-            ->whereHas('tratamiento', fn ($q) => $q->where('seguimiento_app', true))
-            ->whereBetween('programada_para', [today(), today()->endOfDay()])
-            ->orderBy('programada_para')
-            ->get();
-
-        $pendientes = $tomasHoy->filter(fn (Toma $t): bool => in_array($t->estado, [EstadoToma::Pendiente, EstadoToma::SinRegistro], true))->values();
+        $tomasHoy = $this->tomasDeHoy($paciente);
+        $pendientes = $tomasHoy->filter(fn (Toma $t): bool => $t->sinRespuesta())->values();
 
         return [
             'pendientes' => $pendientes,
@@ -56,6 +49,21 @@ class InicioPaciente
                 ->get(),
             'proximas' => $pendientes->isEmpty() ? $this->proximasDespuesDeHoy($paciente) : new Collection,
         ];
+    }
+
+    /**
+     * Tomas de hoy que ve el paciente, por hora. Sin "Seguimiento en la app" no ve el medicamento ni sus tomas.
+     *
+     * @return Collection<int, Toma>
+     */
+    public function tomasDeHoy(Paciente $paciente): Collection
+    {
+        return $paciente->tomas()
+            ->with('tratamiento.farmaco')
+            ->whereHas('tratamiento', fn ($q) => $q->where('seguimiento_app', true))
+            ->whereBetween('programada_para', [today(), today()->endOfDay()])
+            ->orderBy('programada_para')
+            ->get();
     }
 
     /**

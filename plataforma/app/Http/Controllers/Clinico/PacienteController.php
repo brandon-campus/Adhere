@@ -76,26 +76,6 @@ class PacienteController extends Controller
     }
 
     /**
-     * "Check paciente" desde la lista: registra que el profesional revisó hoy al paciente
-     * (queda como intervención, con una observación opcional) [A CONFIRMAR uso].
-     */
-    public function revisar(Request $request, Paciente $paciente): RedirectResponse
-    {
-        Gate::authorize('update', $paciente);
-
-        $datos = $request->validate(['observacion' => ['nullable', 'string', 'max:1000']]);
-        $texto = __('Revisión del paciente');
-
-        $paciente->intervenciones()->create([
-            'user_id' => $request->user()->id,
-            'fecha' => today(),
-            'texto' => filled($datos['observacion'] ?? null) ? $texto.': '.trim($datos['observacion']) : $texto,
-        ]);
-
-        return redirect()->route('clinico.pacientes.index')->with('estado', __(':codigo revisado.', ['codigo' => $paciente->codigo]));
-    }
-
-    /**
      * Restablece el PIN de un paciente que lo olvidó. El PIN temporal se muestra una sola vez.
      */
     public function restablecerPin(Request $request, Paciente $paciente, RestablecimientoPin $restablecimiento): RedirectResponse

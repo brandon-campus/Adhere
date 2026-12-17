@@ -1,7 +1,7 @@
 {{--
-    Avatar del asistente. MARCADOR DE POSICIÓN: la clienta elegirá la imagen final.
+    Avatar del asistente. MARCADOR DE POSICIÓN: la clienta enviará la imagen del robot de Adhere.
     Para cambiarlo, basta con tocar este archivo (se usa en todas las burbujas del asistente).
-    Requisitos: nada de robots ni del logo de Adhere; decorativo (el texto de la burbuja ya identifica al asistente).
+    Es decorativo (el texto de la burbuja ya identifica al asistente).
 --}}
 @props(['tamano' => 'normal'])
 

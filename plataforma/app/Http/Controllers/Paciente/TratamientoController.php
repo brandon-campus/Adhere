@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Pestaña Tratamiento (PRD §5.3): información del fármaco, inventario, dosis olvidada y alarmas.
+ * Pestaña Tratamiento (PRD §5.3): información del fármaco, inventario, dosis olvidada, horario, pauta y suplementos.
  */
 class TratamientoController extends Controller
 {
@@ -31,6 +31,7 @@ class TratamientoController extends Controller
 
         return view('paciente.tratamiento', [
             'tratamientos' => $tratamientos,
+            'suplementos' => $request->user('paciente')->suplementos()->oldest('id')->get(),
             'actual' => $actual,
             'diasInventario' => $actual ? InicioPaciente::diasDeInventario($actual) : null,
             'umbralInventario' => $ajustes->entero('dias_aviso_inventario'),
@@ -55,6 +56,6 @@ class TratamientoController extends Controller
         $plan->cambiarPauta($tratamiento, $request->validated());
 
         return redirect()->route('paciente.tratamiento', ['t' => $tratamiento->id])
-            ->with('estado', __('Alarmas guardadas.'));
+            ->with('estado', __('Horario guardado.'));
     }
 }

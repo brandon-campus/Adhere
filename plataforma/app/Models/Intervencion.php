@@ -45,17 +45,6 @@ class Intervencion extends Model
     }
 
     /**
-     * Solo las del profesional.
-     *
-     * @param  Builder<self>  $query
-     */
-    #[Scope]
-    protected function deProfesional(Builder $query): void
-    {
-        $query->where('origen', OrigenIntervencion::Profesional);
-    }
-
-    /**
      * Solo las del asistente de Adhere.
      *
      * @param  Builder<self>  $query

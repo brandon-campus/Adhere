@@ -24,12 +24,10 @@
                 <a href="{{ route($p['ruta']) }}" wire:navigate @if ($on) aria-current="page" @endif
                    class="flex min-h-16 flex-col items-center justify-center gap-1 px-0.5 py-2 text-center {{ $on ? 'text-navy' : 'text-muted' }}">
                     <span class="flex h-8 w-12 items-center justify-center rounded-full {{ $on ? 'bg-salud' : '' }}">
-                        <x-dynamic-component :component="'lucide-'.$p['icono']" class="size-5 solo-completa {{ $on ? 'fill-navy/15 stroke-[2.4]' : '' }}" aria-hidden="true" />
-                        <x-dynamic-component :component="'lucide-'.$p['icono']" class="size-6 solo-simple {{ $on ? 'fill-navy/15 stroke-[2.4]' : '' }}" aria-hidden="true" />
+                        <x-dynamic-component :component="'lucide-'.$p['icono']" class="size-5 {{ $on ? 'fill-navy/15 stroke-[2.4]' : '' }}" aria-hidden="true" />
                     </span>
                     {{-- Tamaño en px: la etiqueta no escala con la letra del usuario para no desbordar las pestañas. --}}
-                    <span class="leading-none tracking-tight {{ $on ? 'font-bold' : 'font-medium' }} text-[11px] solo-completa md:text-[13px]">{{ $p['texto'] }}</span>
-                    <span class="leading-none tracking-tight {{ $on ? 'font-bold' : 'font-semibold' }} text-[13px] solo-simple md:text-[15px]">{{ $p['texto'] }}</span>
+                    <span class="leading-none tracking-tight {{ $on ? 'font-bold' : 'font-medium' }} text-[11px] md:text-[13px]">{{ $p['texto'] }}</span>
                     @if ($on)<span class="sr-only">({{ __('pantalla actual') }})</span>@endif
                 </a>
             </li>

@@ -106,7 +106,7 @@ it('shows the medication on demand to the patient and lets them register a dose 
     $cliente->get(route('paciente.tratamiento', ['t' => $tratamiento->id]))
         ->assertOk()
         ->assertSee(__('A demanda'))
-        // Sin botón para abrir "Modificar alarmas": a demanda no hay horario.
+        // Sin botón para abrir "Modificar horario de las tomas": a demanda no hay horario.
         ->assertDontSee('@click="hoja = \'alarmas\'"', false);
 
     $this->travelTo('2026-11-10 23:40:00');

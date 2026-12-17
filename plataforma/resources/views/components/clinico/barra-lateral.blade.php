@@ -99,7 +99,7 @@
 
     <div class="mt-auto border-t border-white/10 pt-4">
         <p class="px-2 text-sm font-semibold">{{ auth()->user()->name }}</p>
-        <p class="px-2 text-xs text-white/60">{{ auth()->user()->centro?->nombre ?? auth()->user()->rol->etiqueta() }}</p>
+        <p class="px-2 text-xs text-white/60">{{ collect([auth()->user()->profesion?->etiqueta(), auth()->user()->centro?->nombre])->filter()->join(' · ') ?: auth()->user()->rol->etiqueta() }}</p>
         <form method="POST" action="{{ route('clinico.logout') }}" class="mt-3">
             @csrf
             <button type="submit" class="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-sm text-white/75 hover:bg-white/8 hover:text-white">

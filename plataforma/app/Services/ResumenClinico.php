@@ -28,7 +28,7 @@ class ResumenClinico
      * Pacientes visibles para el profesional (activos y pendientes de vincular), con su semáforo por medicamento.
      * Número de consultas constante, independiente del número de pacientes.
      *
-     * @return Collection<int, array{paciente: Paciente, medicamentos: Collection<int, array{tratamiento: Tratamiento, porcentaje: int|null, nivel: NivelAdherencia}>, estado: NivelAdherencia, tendencia: string, fase: 'pendiente'|'implantacion'|'cumplimiento', revisado_hoy: bool}>
+     * @return Collection<int, array{paciente: Paciente, medicamentos: Collection<int, array{tratamiento: Tratamiento, porcentaje: int|null, nivel: NivelAdherencia}>, estado: NivelAdherencia, tendencia: string, fase: 'pendiente'|'implantacion'|'cumplimiento', barreras: int}>
      */
     public function listado(User $profesional): Collection
     {
@@ -39,9 +39,6 @@ class ResumenClinico
                 'enfermedades',
                 'tratamientos' => fn (HasMany $q): HasMany => $q->where('activo', true)->with(['farmaco', 'pautaVigente', 'pautas:id,tratamiento_id,inicio']),
             ])
-            ->withExists(['intervenciones as revisado_hoy' => fn (Builder $q): Builder => $q
-                ->where('user_id', $profesional->id)
-                ->whereDate('fecha', today())])
             ->orderBy('codigo')
             ->get();
 
@@ -51,7 +48,9 @@ class ResumenClinico
         $actual = $this->adherencia->porTratamiento($ids, $desde, $hasta);
         $anterior = $this->adherencia->porTratamiento($ids, $desdeAnterior, $hastaAnterior);
 
-        return $pacientes->map(function (Paciente $paciente) use ($actual, $anterior): array {
+        $barreras = $this->barreras->totales($pacientes->pluck('id'));
+
+        return $pacientes->map(function (Paciente $paciente) use ($actual, $anterior, $barreras): array {
             $medicamentos = $paciente->tratamientos->map(fn (Tratamiento $tratamiento): array => [
                 'tratamiento' => $tratamiento,
                 'porcentaje' => $actual[$tratamiento->id]['porcentaje'],
@@ -65,7 +64,7 @@ class ResumenClinico
                 'tendencia' => $this->adherencia->tendencia($this->global($paciente, $actual), $this->global($paciente, $anterior)),
                 // Si algún medicamento está en su fase inicial, el paciente está en implantación.
                 'fase' => $paciente->estado === EstadoPaciente::Pendiente ? 'pendiente' : ($paciente->tratamientos->contains(fn (Tratamiento $t): bool => $this->enIniciacion($t)) ? 'implantacion' : 'cumplimiento'),
-                'revisado_hoy' => (bool) $paciente->revisado_hoy,
+                'barreras' => $barreras[$paciente->id] ?? 0,
             ];
         })->sortByDesc(fn (array $fila): int => $fila['estado']->gravedad())->values();
     }

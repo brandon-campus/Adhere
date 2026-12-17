@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Profesion;
 use App\Enums\Rol;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -18,7 +19,7 @@ use Illuminate\Notifications\Notifiable;
 /**
  * Personal: superadministrador, médico/enfermería y (Fase 2) administrador de centro.
  */
-#[Fillable(['centro_id', 'rol', 'name', 'email', 'password', 'debe_cambiar_password', 'bloqueado_at'])]
+#[Fillable(['centro_id', 'rol', 'profesion', 'name', 'email', 'password', 'debe_cambiar_password', 'bloqueado_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -36,6 +37,7 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'rol' => Rol::class,
+            'profesion' => Profesion::class,
             'debe_cambiar_password' => 'boolean',
             'bloqueado_at' => 'datetime',
         ];

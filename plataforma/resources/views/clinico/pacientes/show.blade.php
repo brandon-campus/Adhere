@@ -298,6 +298,10 @@
                         </table>
                     </div>
 
+                    @if ($paciente->suplementos->isNotEmpty())
+                        <p class="mt-4 px-1 text-[17px] text-[#334155]"><strong>{{ __('Suplementos que toma:') }}</strong> {{ $paciente->suplementos->pluck('nombre')->join(', ') }}</p>
+                    @endif
+
                     {{-- Sobreuso: otra toma de un momento ya tomado. Solo si hay alguna --}}
                     @php $conExtras = $medicamentos->filter(fn ($m) => $m['extras'] > 0); @endphp
                     @if ($conExtras->isNotEmpty())

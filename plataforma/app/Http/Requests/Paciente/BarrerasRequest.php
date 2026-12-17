@@ -39,11 +39,20 @@ class BarrerasRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'motivo' => ['required', Rule::when(
-                $this->input('motivo') !== self::OTRA,
-                ['integer', Rule::exists('barreras', 'id')->where('activa', true)->whereNotNull('menu')],
-            )],
+            'motivo' => ['required', ...self::reglasMotivo($this->input('motivo'))],
         ];
+    }
+
+    /**
+     * "Otra cosa distinta" o un motivo de los que se ofrecen al paciente.
+     *
+     * @return list<mixed>
+     */
+    public static function reglasMotivo(mixed $motivo): array
+    {
+        return $motivo === self::OTRA
+            ? []
+            : ['integer', Rule::exists('barreras', 'id')->where('activa', true)->whereNotNull('menu')];
     }
 
     /**

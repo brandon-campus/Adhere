@@ -29,6 +29,7 @@ class CreateProfesional extends CreateRecord
             'name' => $data['name'],
             'email' => $data['email'],
             'rol' => $data['rol'],
+            'profesion' => $data['profesion'] ?? null,
             'centro_id' => $data['rol'] === Rol::Superadmin->value ? null : $data['centro_id'],
             'password' => $this->passwordTemporal,
             'debe_cambiar_password' => true,

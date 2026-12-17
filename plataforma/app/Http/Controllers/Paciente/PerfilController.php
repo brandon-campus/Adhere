@@ -25,7 +25,7 @@ class PerfilController extends Controller
     {
         $paciente = $request->user('paciente')->load([
             'enfermedades',
-            'tratamientos' => fn ($q) => $q->enSeguimiento()->with('farmaco'),
+            'tratamientos' => fn ($q) => $q->enSeguimiento()->with(['farmaco', 'pautaVigente']),
             'consentimientos' => fn ($q) => $q->latest('aceptado_at')->with('avisoLegal'),
         ]);
 
@@ -73,13 +73,17 @@ class PerfilController extends Controller
         ]);
 
         return redirect()->route('paciente.tratamiento', ['t' => $tratamiento->id])
-            ->with('estado', __('Ajusta las horas de :medicamento en «Modificar alarmas».', ['medicamento' => $farmaco->nombre_comercial]));
+            ->with('estado', __('Ajusta las horas de :medicamento en «Modificar horario de las tomas».', ['medicamento' => $farmaco->nombre_comercial]));
     }
 
     public function retirarTratamiento(Request $request, Tratamiento $tratamiento, PlanTratamientos $plan): RedirectResponse
     {
         $paciente = $request->user('paciente');
         abort_unless($tratamiento->paciente_id === $paciente->id, 404);
+
+        if ($tratamiento->indicadoPorProfesional()) {
+            return redirect()->route('paciente.perfil')->with('aviso', __('Lo indicó tu médico: consúltalo con tu profesional sanitario.'));
+        }
 
         if ($paciente->tratamientos()->where('activo', true)->count() <= 1) {
             return redirect()->route('paciente.perfil')->with('aviso', __('Debes tener al menos un medicamento.'));

@@ -1,7 +1,7 @@
 <x-layouts.paciente :titulo="__('Anotado')">
     @php
-        $farmaco = $toma->tratamiento->farmaco;
-        $conRecomendacion = $toma->reportesBarrera->filter(fn ($r) => $r->barrera && filled($r->barrera->recomendacion));
+        $conRecomendacion = $tomas->flatMap->reportesBarrera->filter(fn ($r) => $r->barrera && filled($r->barrera->recomendacion))->unique('barrera_id');
+        $farmacos = $tomas->map(fn ($toma) => $toma->tratamiento->farmaco)->unique('id')->filter(fn ($farmaco) => filled($farmaco->dosis_olvidada));
     @endphp
 
     <div class="flex items-center gap-3">
@@ -22,16 +22,21 @@
         </section>
     @endif
 
-    @if (filled($farmaco->dosis_olvidada))
+    @foreach ($farmacos as $farmaco)
         <details class="card group mt-4">
             <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold text-navy">
                 <x-lucide-clock-alert class="size-5 text-[#A15C00]" aria-hidden="true" />
-                <span class="flex-1">{{ __('Qué hacer si olvidé una dosis') }}</span>
+                <span class="flex-1">
+                    {{ __('Qué hacer si olvidé una dosis') }}
+                    @if ($farmacos->count() > 1)
+                        <span class="block text-sm font-normal text-muted">{{ $farmaco->nombre_comercial }}</span>
+                    @endif
+                </span>
                 <x-lucide-chevron-down class="size-5 transition group-open:rotate-180" aria-hidden="true" />
             </summary>
             <p class="border-t border-borde px-4 py-3 whitespace-pre-line">{{ $farmaco->dosis_olvidada }}</p>
         </details>
-    @endif
+    @endforeach
 
     <div class="mt-auto flex flex-col gap-3 pt-8">
         <a href="{{ route('paciente.asistente') }}" class="btn-primario w-full">{{ __('Resolver dudas con el asistente') }}</a>

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\Profesion;
 use App\Enums\Rol;
 use App\Models\Centro;
 use App\Models\User;
@@ -56,6 +57,7 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'rol' => Rol::Medico,
+            'profesion' => Profesion::Medicina,
         ]);
     }
 

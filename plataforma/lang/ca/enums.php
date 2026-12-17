@@ -7,6 +7,11 @@ return [
         'medico' => 'Professional sanitari',
         'admin_centro' => 'Administrador de centre',
     ],
+    'profesion' => [
+        'medicina' => 'Doctor/a',
+        'enfermeria' => 'Infermer/a',
+        'farmacia' => 'Farmacèutic/a',
+    ],
     'dimension_oms' => [
         'paciente' => 'Relacionades amb el pacient',
         'tratamiento' => 'Relacionades amb el tractament',

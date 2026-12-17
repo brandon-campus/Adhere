@@ -2,7 +2,6 @@
 
 use App\Enums\EstadoToma;
 use App\Enums\MenuBarrera;
-use App\Enums\Vista;
 use App\Models\Barrera;
 use App\Models\Paciente;
 use App\Models\Toma;
@@ -101,8 +100,8 @@ it('hides other patients doses', function (string $metodo, string $ruta) {
     'save barriers' => ['post', 'paciente.tomas.barreras.store'],
 ]);
 
-it('offers the same reasons in both views, with the secondary ones under "other reason"', function (Vista $vista) {
-    $paciente = Paciente::factory()->create(['vista' => $vista]);
+it('offers the main reasons, with the secondary ones under "other reason"', function () {
+    $paciente = Paciente::factory()->create();
     $toma = Toma::factory()->for(Tratamiento::factory()->for($paciente))->create(['programada_para' => now()]);
     $secundaria = Barrera::factory()->create(['menu' => MenuBarrera::Otro, 'orden' => 1]);
     $principal = Barrera::factory()->create(['orden' => 2]);
@@ -114,7 +113,7 @@ it('offers the same reasons in both views, with the secondary ones under "other 
         ->assertSeeInOrder([$principal->texto, __('Otro motivo'), $secundaria->texto, __('Otra cosa distinta'), __('Cuéntaselo al asistente')])
         ->assertDontSee($soloClasificacion->texto)
         ->assertDontSee($inactiva->texto);
-})->with([Vista::cases()]);
+});
 
 it('records the chosen reason when the dose was not taken', function () {
     $toma = Toma::factory()->create(['programada_para' => now()]);

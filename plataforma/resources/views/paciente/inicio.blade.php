@@ -48,9 +48,9 @@
             },
          }" @keydown.escape.window="cerrar()">
 
-        <header class="app-header">{{ __('Inicio') }}</header>
+        <h1 class="sr-only">{{ __('Inicio') }}</h1>
 
-        <div class="space-y-5 px-5 pb-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-8 lg:gap-y-5 lg:space-y-0 lg:px-0 lg:[&>*]:col-start-1">
+        <div class="space-y-5 px-5 pt-5 pb-6 lg:pt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-8 lg:gap-y-5 lg:space-y-0 lg:px-0 lg:[&>*]:col-start-1">
             {{-- Recordatorios: pide el permiso de avisos aquí mismo ("Ahora no" lo oculta 7 días) --}}
             <section x-data="recordatoriosMedicacion(@js(route('paciente.instalar')))" x-show="visible" x-cloak
                      class="rounded-card border border-[#C9D3DF] bg-[#E3E8EF] p-4" aria-labelledby="t-recordatorios">
@@ -72,7 +72,7 @@
             <section class="flex items-center gap-3" x-data="{ nombre: (() => { try { return localStorage.getItem('adhere.nombre') || '' } catch (e) { return '' } })() }">
                 <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-salud font-display text-xl font-bold text-navy" aria-hidden="true" x-text="(nombre || 'A').charAt(0).toUpperCase()">A</span>
                 <div>
-                    <h1 class="text-xl font-bold" x-text="nombre ? @js(__('¡Hola, :nombre!')).replace(':nombre', nombre) : @js(__('¡Hola!'))">{{ __('¡Hola!') }}</h1>
+                    <h2 class="text-xl font-bold" x-text="nombre ? @js(__('¡Hola, :nombre!')).replace(':nombre', nombre) : @js(__('¡Hola!'))">{{ __('¡Hola!') }}</h2>
                     <p class="text-muted">{{ ucfirst(now()->locale(app()->getLocale())->isoFormat(match (app()->getLocale()) { 'es' => 'dddd, D [de] MMMM', 'en' => 'dddd, D MMMM', default => 'dddd, D MMMM' })) }}</p>
                 </div>
             </section>
@@ -103,15 +103,27 @@
             @endforeach
 
             {{-- Acción principal --}}
-            <button type="button" class="btn-primario min-h-16 w-full text-lg shadow-card" @click="registrar()">
-                <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
-            </button>
+            @if ($registroDiario)
+                <div>
+                    <a href="{{ route('paciente.registro-diario') }}" class="btn-primario min-h-16 w-full text-lg shadow-card">
+                        <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
+                    </a>
+                    {{-- El listado del día no incluye las tomas a demanda ni las extra. --}}
+                    @if ($a_demanda->isNotEmpty() || $repetibles->isNotEmpty())
+                        <button type="button" class="btn-texto mt-1 w-full justify-center" @click="modal = 'elegir'">{{ __('Registrar una toma extra o a demanda') }}</button>
+                    @endif
+                </div>
+            @else
+                <button type="button" class="btn-primario min-h-16 w-full text-lg shadow-card" @click="registrar()">
+                    <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
+                </button>
+            @endif
 
-            {{-- Adherencia del mes: anillo (completa) / texto (sencilla) --}}
+            {{-- Adherencia del mes: anillo --}}
             <section class="card p-5 lg:sticky lg:top-10 lg:col-start-2! lg:row-span-6 lg:row-start-1" aria-labelledby="titulo-adherencia">
                 <h2 id="titulo-adherencia" class="sr-only">{{ __('Tu adherencia este mes') }}</h2>
                 @php $sinDatos = $adherencia_mes['porcentaje'] === null; @endphp
-                <div class="solo-completa flex flex-col items-center">
+                <div class="flex flex-col items-center">
                     <div class="relative size-44">
                         <svg viewBox="0 0 120 120" class="size-44 -rotate-90" aria-hidden="true">
                             <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF2" stroke-width="12"/>
@@ -141,14 +153,6 @@
                     </p>
                     <a href="{{ route('paciente.adherencia') }}" wire:navigate class="btn-texto mt-1">{{ __('Ver gráfico mensual') }}<x-lucide-chevron-right class="size-4" aria-hidden="true" /></a>
                 </div>
-                @if ($sinDatos)
-                    <p class="solo-simple text-lg text-muted">{{ __('Todavía no hay tomas registradas este mes.') }}</p>
-                @else
-                    <p class="solo-simple text-lg">{!! __('Este mes has tomado :tomadas de :total tomas.', [
-                        'tomadas' => '<strong class="tnum">'.$adherencia_mes['tomadas'].'</strong>',
-                        'total' => '<strong class="tnum">'.$adherencia_mes['total'].'</strong>',
-                    ]) !!}</p>
-                @endif
             </section>
 
             {{-- Próximas tomas --}}

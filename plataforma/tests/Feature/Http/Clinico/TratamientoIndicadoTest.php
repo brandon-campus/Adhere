@@ -48,6 +48,10 @@ it('saves the diseases and a morning-afternoon-night 1-0-1 schedule for the pati
         'tratamientos' => [medicamentoIndicado($farmaco, ['duracion_unidad' => 'meses', 'duracion_valor' => 3])],
     ])->assertRedirect(route('clinico.pacientes.index'));
 
+    // Al volver al listado se ofrece imprimir o compartir el código.
+    actingAs($this->medico)->get(route('clinico.pacientes.index'))
+        ->assertSee(route('clinico.impresion.registro-paciente', $this->paciente), false);
+
     $tratamiento = $this->paciente->tratamientos()->sole();
 
     expect($this->paciente->enfermedades()->pluck('enfermedades.id')->all())->toBe([$enfermedad->id])

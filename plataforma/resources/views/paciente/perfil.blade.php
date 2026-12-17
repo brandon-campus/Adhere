@@ -2,7 +2,7 @@
     @php
         $hojaInicial = match (true) {
             $errors->has('enfermedades') || $errors->has('farmaco_id') => 'datos',
-            $errors->hasAny(['tipo_notificacion', 'idioma', 'vista', 'tamano_letra']) => 'ajustes',
+            $errors->hasAny(['tipo_notificacion', 'idioma', 'tamano_letra']) => 'ajustes',
             default => null,
         };
         $menu = [
@@ -11,7 +11,7 @@
             ['privacidad', __('Privacidad y seguridad'), 'shield'],
             ['ayuda', __('Ayuda y soporte'), 'circle-help'],
         ];
-        $avisos = ['toma' => __('En cada toma'), 'diaria' => __('Una vez al día'), 'semanal' => __('Una vez a la semana'), 'quincenal' => __('Cada 15 días')];
+        $avisos = ['toma' => __('En cada toma'), 'diaria' => __('Una vez al día'), 'semanal' => __('Una vez a la semana')];
         $idiomas = ['es' => 'Español', 'ca' => 'Català', 'en' => 'English'];
     @endphp
 
@@ -20,12 +20,12 @@
             nombre: (() => { try { return localStorage.getItem('adhere.nombre') || '' } catch (e) { return '' } })(),
             guardarNombre() { try { this.nombre.trim() ? localStorage.setItem('adhere.nombre', this.nombre.trim()) : localStorage.removeItem('adhere.nombre') } catch (e) {} },
          }" @keydown.escape.window="hoja = null">
-        <header class="app-header">{{ __('Mi perfil') }}</header>
+        <h1 class="sr-only">{{ __('Mi perfil') }}</h1>
 
-        <div class="space-y-4 px-5 pb-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0 lg:px-0">
+        <div class="space-y-4 px-5 pt-5 pb-6 lg:pt-10 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0 lg:px-0">
             <section class="card flex flex-col items-center p-6 text-center">
                 <span class="flex size-16 items-center justify-center rounded-full bg-salud font-display text-2xl font-bold text-navy" aria-hidden="true" x-text="(nombre || 'A').charAt(0).toUpperCase()">A</span>
-                <h1 class="mt-3 text-xl font-bold" x-text="nombre || @js(__('Sin nombre'))">{{ __('Sin nombre') }}</h1>
+                <h2 class="mt-3 text-xl font-bold" x-text="nombre || @js(__('Sin nombre'))">{{ __('Sin nombre') }}</h2>
                 <p class="codigo-paciente mt-1 text-muted">{{ $paciente->codigo }}</p>
             </section>
 
@@ -91,7 +91,7 @@
                                         <span class="text-sm text-muted">({{ __('pendiente de revisión') }})</span>
                                     @endif
                                 </span>
-                                @if ($paciente->tratamientos->count() > 1)
+                                @if ($paciente->tratamientos->count() > 1 && ! $tratamiento->indicadoPorProfesional())
                                     <form method="POST" action="{{ route('paciente.perfil.tratamientos.destroy', $tratamiento) }}" x-data @submit="confirm(@js(__('¿Quitar :medicamento de tus medicamentos?', ['medicamento' => $tratamiento->farmaco->nombre_comercial]))) || $event.preventDefault()">
                                         @csrf
                                         @method('DELETE')
@@ -116,7 +116,7 @@
                         </form>
                         @error('farmaco_id') <p class="campo-error" role="alert">{{ $message }}</p> @enderror
                     @endif
-                    <p class="mt-2 text-sm text-muted">{{ __('Las horas, los días y el inventario se cambian en la pestaña Tratamiento.') }}</p>
+                    <p class="mt-2 text-sm text-muted">{{ __('Las horas, los suplementos y el inventario se cambian en la pestaña Tratamiento.') }}</p>
                 </div>
             </div>
         </template>
@@ -125,12 +125,9 @@
         <template x-if="hoja === 'ajustes'">
             <form method="POST" action="{{ route('paciente.perfil.ajustes') }}" class="hoja max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="t-ajustes" x-trap.noscroll="true"
                   x-data="{
-                      vista: @js(old('vista', $paciente->vista->value)),
                       letra: @js((int) old('tamano_letra', $paciente->tamano_letra)),
-                      get minimo() { return this.vista === 'simple' ? 18 : 14 },
-                      aplicar() { document.documentElement.style.fontSize = this.letra + 'px'; document.documentElement.dataset.vista = this.vista },
-                      cambiar(d) { this.letra = Math.min(26, Math.max(this.minimo, this.letra + d)); this.aplicar() },
-                      elegirVista(v) { this.vista = v; if (v === 'simple' && this.letra < 20) this.letra = 20; this.aplicar() },
+                      aplicar() { document.documentElement.style.fontSize = this.letra + 'px' },
+                      cambiar(d) { this.letra = Math.min(26, Math.max(14, this.letra + d)); this.aplicar() },
                   }">
                 @csrf
                 @method('PUT')
@@ -161,22 +158,11 @@
                         </div>
                     </fieldset>
 
-                    <fieldset>
-                        <legend class="campo-label">{{ __('Tipo de pantalla') }}</legend>
-                        <div class="grid grid-cols-2 gap-2">
-                            @foreach (['simple' => __('Sencilla'), 'completa' => __('Completa')] as $valor => $texto)
-                                <label class="opcion cursor-pointer justify-center has-checked:border-navy has-checked:bg-navy-50 has-focus-visible:outline-3 has-focus-visible:outline-navy">
-                                    <input type="radio" name="vista" value="{{ $valor }}" class="sr-only" :checked="vista === '{{ $valor }}'" @change="elegirVista('{{ $valor }}')">{{ $texto }}
-                                </label>
-                            @endforeach
-                        </div>
-                    </fieldset>
-
                     <div>
                         <span class="campo-label">{{ __('Tamaño de letra') }}</span>
                         <input type="hidden" name="tamano_letra" :value="letra">
                         <div class="flex items-center justify-between rounded-xl border border-borde p-2">
-                            <button type="button" class="btn-secundario size-12 px-0" @click="cambiar(-2)" :disabled="letra <= minimo" aria-label="{{ __('Reducir letra') }}"><x-lucide-minus class="size-5" aria-hidden="true" /></button>
+                            <button type="button" class="btn-secundario size-12 px-0" @click="cambiar(-2)" :disabled="letra <= 14" aria-label="{{ __('Reducir letra') }}"><x-lucide-minus class="size-5" aria-hidden="true" /></button>
                             <span class="tnum font-semibold text-navy" aria-live="polite"><span x-text="letra"></span> px</span>
                             <button type="button" class="btn-secundario size-12 px-0" @click="cambiar(2)" :disabled="letra >= 26" aria-label="{{ __('Aumentar letra') }}"><x-lucide-plus class="size-5" aria-hidden="true" /></button>
                         </div>

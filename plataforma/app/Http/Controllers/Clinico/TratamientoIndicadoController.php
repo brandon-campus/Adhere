@@ -63,6 +63,7 @@ class TratamientoIndicadoController extends Controller
         );
 
         return redirect()->route('clinico.pacientes.index')
-            ->with('estado', __('Tratamiento de :codigo guardado. Lo verá al registrarse con su código.', ['codigo' => $paciente->codigo]));
+            ->with('estado', __('Tratamiento de :codigo guardado. Lo verá al registrarse con su código.', ['codigo' => $paciente->codigo]))
+            ->with('paciente_creado', $paciente->codigo);
     }
 }

@@ -10,14 +10,19 @@
             ['etiqueta' => $variosMedicamentos ? __('¿Cómo se toma :medicamento?', ['medicamento' => $m]) : __('¿Cómo se toma?'), 'mensaje' => __('¿Cómo se toma :medicamento?', ['medicamento' => $m])],
             ['etiqueta' => $variosMedicamentos ? __('Efectos secundarios de :medicamento', ['medicamento' => $m]) : __('Efectos secundarios'), 'mensaje' => __('Efectos secundarios de :medicamento', ['medicamento' => $m])],
         ]);
+        // Quien ya conversó antes ve un saludo breve a continuación de su historial. No sale del modelo ni se guarda.
+        $saludo = $mensajes === [] ? [] : [[
+            'id' => 'saludo', 'rol' => 'asistente', 'fuentes' => [], 'alarma' => false,
+            'contenido' => __('¡Hola de nuevo! Recuerda que utilizo inteligencia artificial para ayudarte con tus dudas, pero no diagnostico, cambio tratamientos ni sustituyo a tu profesional sanitario. ¿En qué te puedo ayudar hoy?'),
+        ]];
         $burbujaAsistente = 'w-fit max-w-full rounded-2xl rounded-tl-sm border border-salud-600/20 bg-salud-50 px-4 py-3 leading-relaxed text-texto';
     @endphp
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col"
+    <div class="mx-auto flex w-full max-w-3xl flex-col pt-5 lg:pt-10"
          x-data="chatAsistente({
             url: @js(route('paciente.asistente.mensajes.store')),
             urlAnteriores: @js(route('paciente.asistente.mensajes.index')),
-            mensajes: @js($mensajes),
+            mensajes: @js([...$mensajes, ...$saludo]),
             hayMas: @js($hayMas),
             maximo: @js($maximo),
             {{-- El navegador espera algo más que el servidor, para recibir su mensaje de error en vez de cortar antes. --}}
@@ -31,9 +36,7 @@
                 'anteriores' => __('No se han podido cargar los mensajes anteriores. Inténtalo de nuevo.'),
             ]),
          })">
-        <header class="px-5 pt-4 pb-3 lg:px-0">
-            <h1 class="text-center font-display text-base font-bold tracking-wide text-navy uppercase">{{ __('Asistente') }}</h1>
-        </header>
+        <h1 class="sr-only">{{ __('Asistente') }}</h1>
 
         @if ($simulado)
             <p class="mx-5 mb-3 flex items-center justify-center gap-2 rounded-full border border-aviso bg-aviso-50 px-4 py-2 text-center text-sm font-semibold text-navy lg:mx-0" role="note">
@@ -44,7 +47,7 @@
         <section aria-label="{{ __('Conversación con el asistente') }}" class="space-y-5 px-5 pt-1 pb-6 lg:px-0">
             {{-- Mensajes anteriores: se cargan de 30 en 30, sin perder la posición de lectura --}}
             <div x-show="hayMas" x-cloak class="flex flex-col items-center gap-2">
-                <button type="button" class="btn-secundario min-h-11 text-sm in-data-[vista=simple]:min-h-12 in-data-[vista=simple]:text-base" @click="cargarAnteriores()" :disabled="cargandoAnteriores">
+                <button type="button" class="btn-secundario min-h-11 text-sm" @click="cargarAnteriores()" :disabled="cargandoAnteriores">
                     <x-lucide-history class="size-4 shrink-0" aria-hidden="true" />
                     <span x-show="! cargandoAnteriores">{{ __('Ver mensajes anteriores') }}</span>
                     <span x-show="cargandoAnteriores" x-cloak>{{ __('Cargando…') }}</span>
@@ -54,10 +57,9 @@
 
             {{-- Bienvenida fija al principio de la conversación: no sale del modelo. --}}
             <div class="flex items-start gap-2.5" x-show="! hayMas" @if ($hayMas) x-cloak @endif>
-                <x-paciente.avatar-asistente class="solo-completa" />
-                <x-paciente.avatar-asistente tamano="grande" class="solo-simple" />
+                <x-paciente.avatar-asistente />
                 <div class="min-w-0 max-w-[85%] lg:max-w-[75%]">
-                    <p class="{{ $burbujaAsistente }}"><span class="sr-only">{{ __('El asistente dice:') }} </span>{{ __('Hola. Soy el asistente automático de Adhere. Puedo ayudarte con dudas sobre tu medicación y tu enfermedad. No soy un profesional sanitario ni sustituyo a tu médico.') }}</p>
+                    <p class="{{ $burbujaAsistente }}"><span class="sr-only">{{ __('El asistente dice:') }} </span>{{ __('Hola, soy el asistente con inteligencia artificial de Adhere. Te ayudo a resolver dudas con información educativa sobre tu medicación y enfermedad, pero no hago diagnósticos, cambio tratamientos ni sustituyo a tu profesional sanitario. ¿En qué te puedo ayudar hoy?') }}</p>
                 </div>
             </div>
 
@@ -87,13 +89,12 @@
                         {{-- Asistente: a la izquierda, fondo claro distinto del de la página, con avatar --}}
                         <template x-if="mensaje.rol === 'asistente' && ! mensaje.alarma">
                             <div class="flex items-start gap-2.5">
-                                <x-paciente.avatar-asistente class="solo-completa" />
-                                <x-paciente.avatar-asistente tamano="grande" class="solo-simple" />
+                                <x-paciente.avatar-asistente />
                                 <div class="min-w-0 max-w-[85%] space-y-2 lg:max-w-[75%]">
                                     <div class="{{ $burbujaAsistente }} texto-asistente break-words"><span class="sr-only">{{ __('El asistente dice:') }} </span><div x-html="formatear(mensaje.contenido)"></div></div>
                                     <template x-for="(fuente, i) in mensaje.fuentes" :key="i">
                                         <details class="group w-fit max-w-full rounded-xl border border-borde bg-white text-sm">
-                                            <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 font-semibold text-navy in-data-[vista=simple]:min-h-12">
+                                            <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 font-semibold text-navy">
                                                 <x-lucide-file-text class="size-4 shrink-0" aria-hidden="true" />
                                                 <span class="flex-1">{{ __('Fuente:') }} <span x-text="fuente.documento"></span></span>
                                                 <x-lucide-chevron-down class="size-4 shrink-0 text-muted motion-safe:transition group-open:rotate-180" aria-hidden="true" />
@@ -111,8 +112,7 @@
             {{-- Estado de carga y anuncio de mensajes nuevos para lectores de pantalla --}}
             <div aria-live="polite" role="status">
                 <div x-show="enviando" x-cloak class="flex items-center gap-2.5">
-                    <x-paciente.avatar-asistente class="solo-completa" />
-                    <x-paciente.avatar-asistente tamano="grande" class="solo-simple" />
+                    <x-paciente.avatar-asistente />
                     <p class="flex items-center gap-2.5 rounded-2xl rounded-tl-sm border border-salud-600/20 bg-salud-50 px-4 py-3 text-muted">
                         <span class="flex items-center gap-1" aria-hidden="true">
                             <span class="punto-escribiendo"></span><span class="punto-escribiendo [animation-delay:150ms]"></span><span class="punto-escribiendo [animation-delay:300ms]"></span>
@@ -143,7 +143,7 @@
                         @foreach ($sugerencias as $chip)
                             <li class="shrink-0">
                                 <button type="button"
-                                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-salud-600/30 bg-white px-3.5 text-sm font-semibold whitespace-nowrap text-navy shadow-card transition hover:border-salud-600/60 hover:bg-salud-50 disabled:cursor-not-allowed disabled:opacity-60 in-data-[vista=simple]:min-h-12 in-data-[vista=simple]:px-4 in-data-[vista=simple]:text-base"
+                                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-salud-600/30 bg-white px-3.5 text-sm font-semibold whitespace-nowrap text-navy shadow-card transition hover:border-salud-600/60 hover:bg-salud-50 disabled:cursor-not-allowed disabled:opacity-60"
                                         :disabled="enviando"
                                         @if ($chip['etiqueta'] !== $chip['mensaje']) aria-label="{{ $chip['mensaje'] }}" @endif
                                         @click="enviar(@js($chip['mensaje']))">
@@ -159,29 +159,23 @@
                 <label for="pregunta-asistente" class="sr-only">{{ __('Escribe tu pregunta') }}</label>
                 <div class="flex items-end gap-2 rounded-[1.75rem] border border-[#D0DBE5] bg-white p-1.5 pl-4 shadow-card transition focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/20">
                     <textarea id="pregunta-asistente" x-ref="campo" x-model="texto" rows="1" maxlength="{{ $maximo }}"
-                              aria-describedby="contador-asistente aviso-asistente"
+                              aria-describedby="contador-asistente"
                               placeholder="{{ __('Escribe tu pregunta…') }}"
                               :readonly="enviando"
                               @input="ajustarAltura()"
                               @keydown.enter="teclaIntro($event)"
-                              class="max-h-40 min-h-11 flex-1 resize-none self-center border-0 bg-transparent py-2.5 leading-snug text-texto placeholder:text-[#8A96A8] focus:outline-none in-data-[vista=simple]:min-h-12"></textarea>
+                              class="max-h-40 min-h-11 flex-1 resize-none self-center border-0 bg-transparent py-2.5 leading-snug text-texto placeholder:text-[#8A96A8] focus:outline-none"></textarea>
                     <button type="submit"
-                            class="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full bg-navy px-3 font-semibold text-white transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-[#B8C2D0] in-data-[vista=simple]:h-12 in-data-[vista=simple]:px-5"
+                            class="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full bg-navy px-3 font-semibold text-white transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-[#B8C2D0]"
                             :disabled="! texto.trim() || enviando">
                         <x-lucide-send class="size-5" aria-hidden="true" />
-                        <span class="sr-only solo-completa">{{ __('Enviar') }}</span>
-                        <span class="solo-simple">{{ __('Enviar') }}</span>
+                        <span class="sr-only">{{ __('Enviar') }}</span>
                     </button>
                 </div>
-                <div class="mt-1.5 flex items-start justify-between gap-3 px-1 text-xs text-muted in-data-[vista=simple]:text-sm">
-                    <p id="aviso-asistente" class="flex items-start gap-1">
-                        <x-lucide-info class="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                        <span>{{ __('Asistente automático. No sustituye a tu médico. Si es una urgencia, llama al') }} <a href="tel:112" class="font-bold text-critico underline underline-offset-2">112</a>.</span>
-                    </p>
-                    <p id="contador-asistente" class="shrink-0 tnum" :class="texto.length >= maximo && 'font-semibold text-critico'">
-                        <span x-text="texto.length">0</span>/{{ $maximo }}<span class="sr-only"> {{ __('caracteres') }}</span>
-                    </p>
-                </div>
+                {{-- El contador solo aparece cerca del límite, para que la barra quede pegada abajo. --}}
+                <p id="contador-asistente" x-show="texto.length >= maximo * 0.8" x-cloak class="mt-1 px-1 text-right text-xs text-muted tnum" :class="texto.length >= maximo && 'font-semibold text-critico'">
+                    <span x-text="texto.length">0</span>/{{ $maximo }}<span class="sr-only"> {{ __('caracteres') }}</span>
+                </p>
             </form>
         </div>
     </div>

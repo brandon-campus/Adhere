@@ -2,9 +2,8 @@
     @php
         $avisos = [
             'toma' => [__('En cada toma'), __('Un aviso a la hora de cada medicamento.')],
-            'diaria' => [__('Una vez al día'), __('Un recordatorio con las tomas del día.')],
+            'diaria' => [__('Una vez al día'), __('Un solo aviso por la noche para registrar todas las tomas del día.')],
             'semanal' => [__('Una vez a la semana'), __('Un recordatorio semanal.')],
-            'quincenal' => [__('Cada 15 días'), __('Un recordatorio cada dos semanas.')],
         ];
         $iniciales = old('tratamientos') ?? $precarga->map(fn ($t) => [
             'farmaco_id' => $t->farmaco_id, 'cantidad' => (float) $t->cantidad, 'unidad' => $t->unidad,
@@ -26,27 +25,11 @@
               farmacos: @js($farmacos),
               iniciales: @js($iniciales),
               enfermedades: @js($enfermedadesPaciente),
-              vista: @js(old('vista', 'completa')),
               letra: @js((int) old('tamano_letra', 16)),
               aviso: @js(old('tipo_notificacion', 'toma')),
+              suplementos: @js(collect(old('suplementos'))->filter()->values()),
           })">
         @csrf
-
-        {{-- Tipo de pantalla --}}
-        <fieldset>
-            <legend class="campo-label">{{ __('Tipo de pantalla') }} <span class="text-critico" aria-hidden="true">*</span></legend>
-            <span class="campo-ayuda">{{ __('Puedes cambiarlo después en Ajustes.') }}</span>
-            <div class="grid grid-cols-2 gap-3">
-                @foreach (['simple' => ['square', __('Sencilla'), __('Letra grande y solo lo esencial.')], 'completa' => ['layout-grid', __('Completa'), __('Incluye gráficos, inventario y toda la información.')]] as $valor => [$icono, $titulo, $detalle])
-                    <label class="opcion cursor-pointer flex-col items-start justify-start gap-1 py-4 has-checked:border-navy has-checked:bg-navy-50 has-focus-visible:outline-3 has-focus-visible:outline-navy">
-                        <input type="radio" name="vista" value="{{ $valor }}" class="sr-only" x-model="vista" @change="elegirVista('{{ $valor }}')">
-                        <x-dynamic-component :component="'lucide-'.$icono" class="size-5 text-navy" aria-hidden="true" />
-                        <span class="text-base">{{ $titulo }}</span>
-                        <span class="text-sm font-normal text-muted">{{ $detalle }}</span>
-                    </label>
-                @endforeach
-            </div>
-        </fieldset>
 
         {{-- Tamaño de letra con vista previa en vivo --}}
         <fieldset>
@@ -54,7 +37,7 @@
             <input type="hidden" name="tamano_letra" :value="letra">
             <div class="card p-4">
                 <div class="flex items-center justify-between gap-3">
-                    <button type="button" class="btn-secundario size-12 px-0" @click="cambiarLetra(-2)" :disabled="letra <= minLetra" aria-label="{{ __('Reducir letra') }}"><x-lucide-minus class="size-5" aria-hidden="true" /></button>
+                    <button type="button" class="btn-secundario size-12 px-0" @click="cambiarLetra(-2)" :disabled="letra <= 14" aria-label="{{ __('Reducir letra') }}"><x-lucide-minus class="size-5" aria-hidden="true" /></button>
                     <span class="tnum font-semibold text-navy" aria-live="polite"><span x-text="letra"></span> px</span>
                     <button type="button" class="btn-secundario size-12 px-0" @click="cambiarLetra(2)" :disabled="letra >= 26" aria-label="{{ __('Aumentar letra') }}"><x-lucide-plus class="size-5" aria-hidden="true" /></button>
                 </div>
@@ -78,17 +61,24 @@
             </div>
         </fieldset>
 
-        @if ($precarga->isNotEmpty())
-            <div class="flex gap-3 rounded-xl border border-navy/15 bg-navy-50 p-4" role="note">
-                <x-lucide-stethoscope class="mt-0.5 size-6 shrink-0 text-navy" aria-hidden="true" />
-                <p>
-                    <span class="block font-bold text-navy">{{ __('Tu médico te ha indicado este tratamiento') }}</span>
-                    <span class="block text-muted">{{ __('Revisa que coincida con lo que te explicaron. Si algo no coincide, cámbialo: tu médico verá el cambio.') }}</span>
-                </p>
-            </div>
-        @endif
+        <x-tratamientos.editor :legend="__('Tus medicamentos')" requerido
+            :ayuda="$precarga->isNotEmpty()
+                ? __('Tu médico te ha indicado este tratamiento. Revisa que coincida con tus tomas habituales e indica las horas a las que lo tomas.')
+                : __('Añade tus medicamentos')" />
 
-        <x-tratamientos.editor :legend="__('Tus medicamentos')" :ayuda="__('Añade al menos uno.')" requerido />
+        {{-- Suplementos: solo el nombre --}}
+        <fieldset>
+            <legend class="campo-label">{{ __('¿Tomas algún suplemento?') }}</legend>
+            <div class="space-y-2">
+                <template x-for="(s, i) in suplementos" :key="s.uid">
+                    <div class="flex gap-2">
+                        <input name="suplementos[]" :id="`suplemento-${s.uid}`" class="campo" x-model="s.nombre" maxlength="120" autocomplete="off" aria-label="{{ __('Nombre del suplemento') }}" placeholder="{{ __('Nombre del suplemento') }}">
+                        <button type="button" class="btn-secundario size-12 shrink-0 px-0" @click="suplementos.splice(i, 1)" aria-label="{{ __('Quitar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
+                    </div>
+                </template>
+            </div>
+            <button type="button" class="btn-texto" x-show="suplementos.length < 10" @click="anadirSuplemento()"><x-lucide-plus class="size-4" aria-hidden="true" />{{ __('Añadir') }}</button>
+        </fieldset>
 
         <div class="grid grid-cols-[auto_1fr] gap-3 pt-2">
             <a href="{{ route('paciente.registro.perfil') }}" class="btn-secundario"><x-lucide-arrow-left class="size-5" aria-hidden="true" />{{ __('Atrás') }}</a>

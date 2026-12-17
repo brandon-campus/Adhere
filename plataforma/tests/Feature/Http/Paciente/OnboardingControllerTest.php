@@ -33,7 +33,6 @@ function sesionConPerfil(Paciente $paciente, Enfermedad $enfermedad): array
 function configuracionValida(array $tratamiento = []): array
 {
     return [
-        'vista' => 'completa',
         'tamano_letra' => 16,
         'tipo_notificacion' => 'toma',
         'tratamientos' => [[
@@ -201,8 +200,30 @@ it('rejects an invalid medication setup', function (array $cambios, string $camp
     'no medication' => [['tratamientos' => null], 'tratamientos'],
     'invalid time' => [['tratamientos' => [['horas' => ['25:00']]]], 'tratamientos.0.horas.0'],
     'missing duration' => [['tratamientos' => [['duracion_unidad' => 'semanas']]], 'tratamientos.0.duracion_valor'],
-    'tiny font in simple view' => [['vista' => 'simple', 'tamano_letra' => 14], 'tamano_letra'],
+    'tiny font' => [['tamano_letra' => 12], 'tamano_letra'],
+    'fortnightly reminder' => [['tipo_notificacion' => 'quincenal'], 'tipo_notificacion'],
 ]);
+
+it('asks for the medication when the doctor did not indicate any, without a screen type', function () {
+    $paciente = Paciente::factory()->pendiente()->create();
+
+    withSession(sesionConPerfil($paciente, Enfermedad::factory()->create()))->get(route('paciente.registro.configuracion'))
+        ->assertOk()
+        ->assertSee(__('Añade tus medicamentos'))
+        ->assertSee(__('Referencia orientativa para el aviso; no tiene que ser exacta.'))
+        ->assertDontSee('name="vista"', false)
+        ->assertDontSee('quincenal');
+});
+
+it('saves the names of the supplements and ignores the empty ones', function () {
+    $paciente = Paciente::factory()->pendiente()->create();
+
+    withSession(sesionConPerfil($paciente, Enfermedad::factory()->create()))
+        ->post(route('paciente.registro.configuracion.store'), [...configuracionValida(), 'suplementos' => ['[DEMO] Vitamina', '', null]])
+        ->assertSessionHasNoErrors();
+
+    expect($paciente->suplementos()->get()->pluck('nombre')->all())->toBe(['[DEMO] Vitamina']);
+});
 
 it('does not link a code that someone else linked meanwhile', function () {
     $paciente = Paciente::factory()->pendiente()->create();

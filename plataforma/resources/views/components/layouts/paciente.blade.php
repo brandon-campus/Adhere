@@ -7,12 +7,11 @@
 
 @php
     $paciente = auth('paciente')->user();
-    $vista = $paciente?->vista->value ?? 'completa';
     $letra = $paciente?->tamano_letra ?? 16;
 @endphp
 
 <!doctype html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-vista="{{ $vista }}" style="font-size: {{ $letra }}px">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" style="font-size: {{ $letra }}px">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -29,7 +28,7 @@
     <title>{{ $titulo }} · Adhere</title>
     @unless ($paciente)
         {{-- Durante el registro, las preferencias elegidas aún no están en el servidor. --}}
-        <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');if(p.letra){document.documentElement.style.fontSize=p.letra+'px'}if(p.vista){document.documentElement.dataset.vista=p.vista}}catch(e){}</script>
+        <script>try{var p=JSON.parse(localStorage.getItem('adhere.prefs')||'{}');if(p.letra){document.documentElement.style.fontSize=p.letra+'px'}}catch(e){}</script>
     @endunless
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles

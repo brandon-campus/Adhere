@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Tratamiento que el profesional indica a un paciente pendiente de registro (PRD §5.9).
  * Se guarda como medicación sin pauta real, con los horarios en `pauta_propuesta`.
- * Al registrarse, el paciente lo confirma o lo cambia; los cambios se avisan al profesional.
+ * Al registrarse, el paciente solo elige las horas; lo que añada se avisa al profesional.
  */
 class TratamientoIndicado
 {
@@ -54,6 +54,39 @@ class TratamientoIndicado
     public function propuesta(Paciente $paciente): Collection
     {
         return $paciente->tratamientos()->whereDoesntHave('pautas')->with('farmaco')->orderBy('id')->get();
+    }
+
+    /**
+     * Medicamentos del registro con lo indicado por el profesional fijado: el paciente solo elige la hora de cada momento.
+     * Unidades, días y duración salen siempre de la indicación, y un medicamento indicado no se puede quitar.
+     * Una precarga sin pauta (hecha desde administración) no se fija: el horario lo configura el paciente.
+     *
+     * @param  Collection<int, Tratamiento>  $propuesta
+     * @param  array<int|string, mixed>  $enviados
+     * @return list<array<string, mixed>>
+     */
+    public function fijar(Collection $propuesta, array $enviados): array
+    {
+        $enviados = collect($enviados)->filter(fn (mixed $fila): bool => is_array($fila))->values();
+        $conPauta = $propuesta->filter(fn (Tratamiento $t): bool => filter_var($t->pauta_propuesta['a_demanda'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            || Momentos::tieneDosis($t->pauta_propuesta['momentos'] ?? null));
+
+        $fijados = $conPauta->map(function (Tratamiento $t) use ($enviados): array {
+            $enviado = $enviados->first(fn (array $fila): bool => (int) ($fila['farmaco_id'] ?? 0) === $t->farmaco_id);
+            $fila = ['farmaco_id' => $t->farmaco_id, 'unidad' => $t->unidad, ...$t->pauta_propuesta];
+
+            if (Momentos::tieneDosis($t->pauta_propuesta['momentos'] ?? null)) {
+                $horas = $enviado === null ? Momentos::HORAS_POR_DEFECTO : (array) ($enviado['horas_momentos'] ?? []);
+                $fila['horas_momentos'] = array_intersect_key($horas, array_filter(Momentos::normalizar($t->pauta_propuesta['momentos'])));
+            }
+
+            return $fila;
+        });
+
+        return $fijados->toBase()
+            ->concat($enviados->reject(fn (array $fila): bool => $conPauta->contains('farmaco_id', (int) ($fila['farmaco_id'] ?? 0))))
+            ->values()
+            ->all();
     }
 
     /**

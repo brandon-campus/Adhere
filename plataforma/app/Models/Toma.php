@@ -46,6 +46,14 @@ class Toma extends Model
     }
 
     /**
+     * Si el paciente todavía no ha dicho si la tomó (pendiente o vencida sin registro).
+     */
+    public function sinRespuesta(): bool
+    {
+        return in_array($this->estado, [EstadoToma::Pendiente, EstadoToma::SinRegistro], true);
+    }
+
+    /**
      * Dosis de esta toma para mostrar, p. ej. "1 comprimido".
      */
     public function dosis(): string

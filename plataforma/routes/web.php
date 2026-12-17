@@ -16,7 +16,9 @@ use App\Http\Controllers\Paciente\EnfermedadController;
 use App\Http\Controllers\Paciente\InicioController;
 use App\Http\Controllers\Paciente\OnboardingController;
 use App\Http\Controllers\Paciente\PerfilController;
+use App\Http\Controllers\Paciente\RegistroDiarioController;
 use App\Http\Controllers\Paciente\SesionController as SesionPacienteController;
+use App\Http\Controllers\Paciente\SuplementoController;
 use App\Http\Controllers\Paciente\SuscripcionPushController;
 use App\Http\Controllers\Paciente\TomaController;
 use App\Http\Controllers\Paciente\TratamientoController;
@@ -52,11 +54,18 @@ Route::prefix('paciente')->name('paciente.')->middleware('paciente.dispositivo')
         Route::get('tomas/{toma}/barreras', [TomaController::class, 'barreras'])->name('tomas.barreras');
         Route::post('tomas/{toma}/barreras', [TomaController::class, 'guardarBarreras'])->name('tomas.barreras.store');
         Route::get('tomas/{toma}/barreras/resultado', [TomaController::class, 'resultado'])->name('tomas.barreras.resultado');
+        // Todas las tomas del día a la vez (aviso "Una vez al día").
+        Route::get('registro-diario', [RegistroDiarioController::class, 'create'])->name('registro-diario');
+        Route::post('registro-diario', [RegistroDiarioController::class, 'store'])->name('registro-diario.store');
+        Route::get('registro-diario/resultado', [RegistroDiarioController::class, 'resultado'])->name('registro-diario.resultado');
         Route::get('adherencia', AdherenciaController::class)->name('adherencia');
 
         Route::get('tratamiento', [TratamientoController::class, 'index'])->name('tratamiento');
         Route::put('tratamientos/{tratamiento}/inventario', [TratamientoController::class, 'inventario'])->name('tratamientos.inventario');
         Route::put('tratamientos/{tratamiento}/pauta', [TratamientoController::class, 'pauta'])->name('tratamientos.pauta');
+
+        Route::post('suplementos', [SuplementoController::class, 'store'])->name('suplementos.store');
+        Route::delete('suplementos/{suplemento}', [SuplementoController::class, 'destroy'])->name('suplementos.destroy');
 
         Route::get('asistente', [AsistenteController::class, 'index'])->name('asistente');
         Route::post('asistente/mensajes', [AsistenteController::class, 'store'])->middleware('throttle:20,1')->name('asistente.mensajes.store');
@@ -119,7 +128,6 @@ Route::prefix('clinico')->name('clinico.')->group(function (): void {
                 Route::patch('pacientes/{paciente:codigo}/medicamentos/{tratamiento}/seguimiento', [MedicamentoPacienteController::class, 'seguimiento'])->name('pacientes.medicamentos.seguimiento');
             });
             Route::get('pacientes/{paciente:codigo}', [PacienteController::class, 'show'])->name('pacientes.show');
-            Route::post('pacientes/{paciente:codigo}/revision', [PacienteController::class, 'revisar'])->name('pacientes.revision');
             Route::post('pacientes/{paciente:codigo}/pin', [PacienteController::class, 'restablecerPin'])->middleware('throttle:10,1')->name('pacientes.pin.restablecer');
             Route::post('pacientes/{paciente:codigo}/notas', [PacienteController::class, 'guardarNota'])->name('pacientes.notas.store');
         });

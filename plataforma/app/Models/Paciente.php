@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\EstadoPaciente;
 use App\Enums\Rol;
 use App\Enums\TipoNotificacion;
-use App\Enums\Vista;
 use Database\Factories\PacienteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -24,7 +23,7 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 /**
  * Paciente seudonimizado: se identifica solo por su código. El nombre vive únicamente en el dispositivo (PRD §4.1).
  */
-#[Fillable(['codigo', 'centro_id', 'medico_id', 'estado', 'vista', 'tamano_letra', 'idioma', 'tipo_notificacion', 'pin_hash', 'debe_cambiar_pin', 'telefono', 'dispositivo_token_hash', 'vinculado_at', 'ultima_actividad_at', 'desactivado_at'])]
+#[Fillable(['codigo', 'centro_id', 'medico_id', 'estado', 'tamano_letra', 'idioma', 'tipo_notificacion', 'pin_hash', 'debe_cambiar_pin', 'telefono', 'dispositivo_token_hash', 'vinculado_at', 'ultima_actividad_at', 'desactivado_at'])]
 #[Hidden(['pin_hash', 'dispositivo_token_hash', 'telefono'])]
 class Paciente extends Authenticatable
 {
@@ -40,7 +39,6 @@ class Paciente extends Authenticatable
     {
         return [
             'estado' => EstadoPaciente::class,
-            'vista' => Vista::class,
             'tipo_notificacion' => TipoNotificacion::class,
             'tamano_letra' => 'integer',
             'pin_hash' => 'hashed',
@@ -90,6 +88,16 @@ class Paciente extends Authenticatable
     public function tratamientos(): HasMany
     {
         return $this->hasMany(Tratamiento::class);
+    }
+
+    /**
+     * Suplementos que dice tomar (solo el nombre).
+     *
+     * @return HasMany<Suplemento, $this>
+     */
+    public function suplementos(): HasMany
+    {
+        return $this->hasMany(Suplemento::class);
     }
 
     /**

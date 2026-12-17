@@ -6,6 +6,7 @@ use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
 use App\Enums\FormaFarmaceutica;
 use App\Enums\OrigenToma;
+use App\Enums\Profesion;
 use App\Enums\Rol;
 use App\Models\AvisoLegal;
 use App\Models\Barrera;
@@ -74,7 +75,7 @@ class PacientesDemoSeeder extends Seeder
         ]);
         $medicos = collect([['medico@adhere.demo', '[DEMO] Dra. Demo'], ['medico2@adhere.demo', '[DEMO] Dr. Demo']])
             ->map(fn (array $datos): User => User::query()->updateOrCreate(['email' => $datos[0]], [
-                'name' => $datos[1], 'rol' => Rol::Medico, 'centro_id' => $centro->id,
+                'name' => $datos[1], 'rol' => Rol::Medico, 'profesion' => Profesion::Medicina, 'centro_id' => $centro->id,
                 'password' => self::PASSWORD_DEMO, 'debe_cambiar_password' => false,
             ]));
 

@@ -4,7 +4,6 @@ namespace Database\Factories;
 
 use App\Enums\EstadoPaciente;
 use App\Enums\TipoNotificacion;
-use App\Enums\Vista;
 use App\Models\Paciente;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,7 +25,6 @@ class PacienteFactory extends Factory
             'medico_id' => User::factory()->medico(),
             'centro_id' => fn (array $attributes) => User::find($attributes['medico_id'])->centro_id,
             'estado' => EstadoPaciente::Activo,
-            'vista' => Vista::Completa,
             'tamano_letra' => 16,
             'idioma' => 'es',
             'tipo_notificacion' => TipoNotificacion::Toma,

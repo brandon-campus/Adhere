@@ -119,7 +119,8 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 ### Avisos push
 - **Canal:** `laravel-notification-channels/webpush` con claves VAPID (`php artisan webpush:vapid`).
 - **"En cada toma":** el comando `avisos:tomas` corre cada minuto, avisa las tomas que tocan (con 10 minutos de margen) y las marca con `notificada_at` para no repetir. El aviso abre Inicio con "¿Tomaste…?" directamente: 2 toques.
-- **Diario / semanal / quincenal [A CONFIRMAR]:** un recordatorio resumen a las 08:00 (diario cada día; semanal y quincenal los lunes; quincenal en semanas alternas desde la vinculación), solo si ese día hay tomas.
+- **Diario:** un aviso a las 21:30 [A CONFIRMAR hora], solo si quedan tomas de hoy sin registrar. Abre el registro diario.
+- **Semanal [A CONFIRMAR]:** un recordatorio resumen los lunes a las 08:00, solo si ese día hay tomas.
 - **Contenido del aviso:** medicamento, dosis y hora. Nunca el código del paciente.
 - **Un dispositivo a la vez:** vincular otro móvil o cerrar sesión borra las suscripciones del anterior.
 - **Desarrollo en Windows:** PHP necesita `OPENSSL_CONF` apuntando a `extras/ssl/openssl.cnf` para generar claves y firmar los avisos. En el servidor Linux no hace falta.
@@ -284,6 +285,36 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 - **Intervenciones:** solo las de Adhere. Se quitó el formulario manual. Las registradas antes por el equipo se conservan en la base, sin mostrarse.
 - **Alertas:** sin enlace, contador ni indicador en el Escritorio, y `alertas:generar` no está programado. Se conservan la página, el comando y los datos. Sustituye a lo indicado antes sobre el recálculo horario. El aviso "Cambios al registrarse" sigue en la ficha.
 
+## Listado, altas y profesionales (17/12/2026)
+
+- **Nombre:** el ojo cambia el código por el nombre anotado en ese navegador. Si no hay ninguno, deja escribirlo.
+- **Barreras detectadas:** solo el número. Es el mismo total que suma la ficha por dimensión (90 días, motivos marcados y detecciones del asistente).
+- **Check paciente:** ya no se puede pulsar y muestra "—" hasta que exista el reporte del paciente (Fase 9). Se quitó el registro de revisiones; las guardadas se conservan.
+- **Entrega del código:** "Imprimir" y "Compartir" se ofrecen al crear al paciente y otra vez al guardar su tratamiento.
+- **Profesión** (`users.profesion`): Doctor/a, Enfermero/a o Farmacéutico/a. Obligatoria para el rol Profesional sanitario e informativa: los permisos dependen solo de `rol`.
+
+## App: registro y tratamiento (17/12/2026)
+
+- **Sin vista sencilla ni aviso cada 15 días.** Se eliminó `pacientes.vista` y los avisos quincenales pasaron a semanales. Sustituye a lo indicado antes sobre ambas opciones. El tamaño de letra (14–26 px) se mantiene.
+- **Tratamiento indicado por el médico:** el paciente solo elige las horas. `TratamientoIndicado::fijar()` repone unidades, días y duración antes de validar, y un medicamento indicado no se puede quitar ni en el registro ni en Mi perfil. "Cambios al registrarse" avisa solo de lo que el paciente añade.
+- **Modificar horario de las tomas:** cambia solo las horas; se conservan los días y la fecha de fin. También en los medicamentos que añadió el paciente, donde puede añadir o quitar horas.
+- **Mi pauta:** cantidad por toma y frecuencia. "Cada 24/12/8 h" se muestra solo si las tomas están repartidas a lo largo del día (mañana y noche, por ejemplo). Si no, "2 veces al día", porque "cada 12 h" sería incorrecto.
+- **Suplementos** (tabla `suplementos`): solo el nombre, cifrado. Sin pauta, tomas ni adherencia. El profesional los ve en la ficha.
+
+## App: registro diario (17/12/2026)
+
+- **Quién lo usa:** pacientes con el aviso "Una vez al día". "Registrar toma" y la notificación abren el listado con todas las tomas de hoy, por mañana, tarde y noche.
+- **Marcadas por defecto, salvo las que todavía no tocan.** Si el paciente entra al mediodía, la toma de la noche queda sin marcar y sigue pendiente, para no inflar la adherencia. Puede marcarla si ya la tomó.
+- **Guardado conjunto** con "Finalizar el registro". Hasta entonces no se guarda nada. Las tomas a demanda y las extra se registran desde Inicio.
+- **Origen `registro_diario`:** en la exportación, los minutos de retraso de estas tomas no indican cuándo se tomaron, solo cuándo se registraron.
+
+## App: asistente, enfermedad y diseño (17/12/2026)
+
+- **Bienvenida:** la completa encabeza la conversación. Quien ya tiene mensajes ve además "¡Hola de nuevo!…" a continuación de su historial cada vez que abre el chat. Ninguna sale del modelo ni se guarda.
+- **Barra de escritura:** sin texto fijo debajo. El contador de caracteres aparece solo a partir del 80 % del límite. El 112 queda en el aviso de alarma, que ahora menciona también al médico.
+- **Mi enfermedad:** un bloque con cabecera por enfermedad y todos los contenidos en desplegables iguales. El vídeo y el audio se cargan al abrirlos y se detienen al cerrarlos.
+- **Sin título visible en las pestañas:** queda como `h1` solo para lectores de pantalla. El nombre del fármaco pasa a tamaño de texto normal.
+
 ## Puntos [A CONFIRMAR] y valor por defecto aplicado
 
 | Punto | Valor aplicado | Dónde se cambia |
@@ -296,7 +327,7 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 | Plazo de conservación | 5 meses | `retencion_meses` |
 | Teléfono del paciente | Desactivado | `telefono_habilitado` |
 | Mecanismo de recuperación | Código + PIN de 4 dígitos (con hash). Si lo olvida, su médico lo restablece con un PIN temporal | — |
-| Tipos de notificación | `toma` = aviso en cada horario; `diaria`/`semanal`/`quincenal` = recordatorio resumen con esa frecuencia | Pendiente de confirmar con la clienta |
+| Tipos de notificación | `toma` = aviso en cada horario; `diaria` = un aviso a las 21:30 para registrar el día; `semanal` = recordatorio resumen los lunes | Pendiente de confirmar con la clienta |
 | 2FA para el personal | No activado todavía | Bloque 6 |
 | Proveedor de LLM y hosting UE | Sin definir; el asistente queda tras `ASSISTANT_ENABLED=false` | `.env` |
 | Columnas del panel clínico | Las del prototipo | `resources/views/clinico/pacientes/index.blade.php` |

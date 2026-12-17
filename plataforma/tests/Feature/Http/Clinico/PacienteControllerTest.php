@@ -12,6 +12,7 @@ use App\Models\Toma;
 use App\Models\TomaBarrera;
 use App\Models\Tratamiento;
 use App\Models\User;
+use App\Services\ResumenClinico;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -78,7 +79,7 @@ it('opens the patient record from each row', function () {
 
     actingAs($medico)->get(route('clinico.pacientes.index'))
         ->assertSee(route('clinico.pacientes.show', $paciente), false)
-        ->assertSee(__('Nombre oculto'));
+        ->assertDontSee('Nombre oculto');
 });
 
 it('shows the patient record and logs the access for auditing', function () {
@@ -147,6 +148,15 @@ it('shows one medication table with schedule, start, phase and the assistant bar
         ->assertDontSee('barreras-detectadas');
 });
 
+it('shows the supplements the patient takes', function () {
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+    $paciente->suplementos()->create(['nombre' => '[DEMO] Omega']);
+
+    actingAs($medico)->get(route('clinico.pacientes.show', $paciente))
+        ->assertSeeInOrder([__('Suplementos que toma:'), '[DEMO] Omega']);
+});
+
 it('shows the extra doses below the table only when there are any', function () {
     $this->travelTo('2026-11-13 10:00:00');
     $medico = User::factory()->medico()->create();
@@ -193,29 +203,31 @@ it('forbids writing notes on another doctor patient', function (string $ruta, ar
     'note' => ['clinico.pacientes.notas.store', ['texto' => 'x']],
 ]);
 
-it('registers a patient check from the list and shows it as reviewed today', function () {
+it('shows the patient check as information only, without any action', function () {
     $medico = User::factory()->medico()->create();
-    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+    Paciente::factory()->for($medico, 'medico')->create();
 
     actingAs($medico)->get(route('clinico.pacientes.index'))
-        ->assertSee(__('Registrar revisión de :codigo', ['codigo' => $paciente->codigo]));
-
-    actingAs($medico)->post(route('clinico.pacientes.revision', $paciente), ['observacion' => 'Sin incidencias'])
-        ->assertRedirect(route('clinico.pacientes.index'));
-
-    expect($paciente->intervenciones()->sole())
-        ->texto->toBe(__('Revisión del paciente').': Sin incidencias')
-        ->user_id->toBe($medico->id);
-
-    actingAs($medico)->get(route('clinico.pacientes.index'))
-        ->assertSee(__('Revisado hoy'))
-        ->assertDontSee(__('Registrar revisión de :codigo', ['codigo' => $paciente->codigo]));
+        ->assertSeeInOrder([__('Check paciente'), __('Sin respuesta del paciente')])
+        ->assertDontSee('Registrar revisión');
 });
 
-it('forbids checking another doctor patient', function () {
-    $paciente = Paciente::factory()->create();
+it('counts in the list the same barriers the record adds up', function () {
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+    $otro = Paciente::factory()->for($medico, 'medico')->create();
+    $tratamiento = Tratamiento::factory()->for($paciente)->has(Pauta::factory())->create();
+    $barrera = Barrera::factory()->create();
 
-    actingAs(User::factory()->medico()->create())->post(route('clinico.pacientes.revision', $paciente))->assertForbidden();
+    // Cuenta: un motivo marcado y dos detecciones. No cuentan las de hace más de 90 días ni las de un tratamiento retirado.
+    foreach ([[$tratamiento, 2], [$tratamiento, 120], [Tratamiento::factory()->for($paciente)->create(['activo' => false]), 2]] as [$t, $dias]) {
+        TomaBarrera::factory()->for($barrera)->for(Toma::factory()->noTomada()->for($t)->state(['programada_para' => now()->subDays($dias)]))->create();
+    }
+    BarreraDetectada::factory()->count(2)->for($paciente)->create();
 
-    expect($paciente->intervenciones()->count())->toBe(0);
+    $filas = app(ResumenClinico::class)->listado($medico)->keyBy(fn (array $fila): int => $fila['paciente']->id);
+
+    expect($filas[$paciente->id]['barreras'])->toBe(3)
+        ->and($filas[$paciente->id]['barreras'])->toBe(app(ResumenClinico::class)->ficha($paciente)['dimensiones']->sum('total'))
+        ->and($filas[$otro->id]['barreras'])->toBe(0);
 });

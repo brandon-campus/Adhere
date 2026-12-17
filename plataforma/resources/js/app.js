@@ -300,7 +300,6 @@ document.addEventListener('alpine:init', () => {
         busqueda: '',
         patologia: '',
         estado: '',
-        revisando: null,
         visible(codigo) {
             const fila = filas[codigo];
             const q = normalizar(this.busqueda.trim());
@@ -316,12 +315,15 @@ document.addEventListener('alpine:init', () => {
 
     /**
      * Panel clínico: nombre del paciente anotado por el profesional SOLO en este navegador.
-     * El servidor nunca conoce el nombre (PRD §4.1); por defecto se muestra "Nombre oculto".
+     * El servidor nunca conoce el nombre (PRD §4.1); por defecto se muestra el código.
      */
     window.Alpine.data('nombreLocal', (codigo) => ({
         visible: false,
         editando: false,
         nombre: leerNombres()[codigo] || '',
+        get mostrarNombre() {
+            return this.visible && !this.editando && this.nombre.trim() !== '';
+        },
         alternar() {
             this.visible = !this.visible;
             this.editando = this.visible && !this.nombre;
@@ -470,17 +472,13 @@ document.addEventListener('alpine:init', () => {
     }));
 
     /**
-     * Paso 2 del registro: pantalla, letra (con vista previa en vivo), avisos y medicamentos.
+     * Paso 2 del registro: letra (con vista previa en vivo), avisos, medicamentos y suplementos.
      */
-    window.Alpine.data('configuracionRegistro', ({ farmacos, iniciales, enfermedades, vista, letra, aviso }) => ({
+    window.Alpine.data('configuracionRegistro', ({ farmacos, iniciales, enfermedades, letra, aviso, suplementos }) => ({
         ...editorTratamientos({ farmacos, iniciales, enfermedades }),
-        vista,
         letra,
         aviso,
-
-        get minLetra() {
-            return this.vista === 'simple' ? 18 : 14;
-        },
+        suplementos: suplementos.map((nombre) => ({ uid: ++contador, nombre })),
 
         init() {
             this.aplicarPrefs();
@@ -488,20 +486,18 @@ document.addEventListener('alpine:init', () => {
 
         aplicarPrefs() {
             document.documentElement.style.fontSize = `${this.letra}px`;
-            document.documentElement.dataset.vista = this.vista;
-            guardarPrefs({ vista: this.vista, letra: this.letra });
-        },
-
-        elegirVista(valor) {
-            this.vista = valor;
-            if (valor === 'simple' && this.letra < 20) this.letra = 20;
-            if (valor === 'completa' && this.letra === 20) this.letra = 16;
-            this.aplicarPrefs();
+            guardarPrefs({ letra: this.letra });
         },
 
         cambiarLetra(delta) {
-            this.letra = Math.min(26, Math.max(this.minLetra, this.letra + delta));
+            this.letra = Math.min(26, Math.max(14, this.letra + delta));
             this.aplicarPrefs();
+        },
+
+        anadirSuplemento() {
+            const suplemento = { uid: ++contador, nombre: '' };
+            this.suplementos.push(suplemento);
+            this.$nextTick(() => document.getElementById(`suplemento-${suplemento.uid}`)?.focus());
         },
     }));
 

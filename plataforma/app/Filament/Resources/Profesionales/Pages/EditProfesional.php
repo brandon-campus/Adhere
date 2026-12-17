@@ -20,6 +20,9 @@ class EditProfesional extends EditRecord
             $data['centro_id'] = null;
         }
 
+        // La profesión solo corresponde a los profesionales sanitarios (el campo no llega si está oculto).
+        $data['profesion'] ??= null;
+
         return $data;
     }
 

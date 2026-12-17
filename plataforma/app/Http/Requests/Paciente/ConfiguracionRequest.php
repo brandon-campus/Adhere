@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Paciente;
 
+use App\Enums\EstadoPaciente;
 use App\Enums\TipoNotificacion;
-use App\Enums\Vista;
 use App\Http\Requests\Concerns\ValidaPautaPorMomentos;
+use App\Models\Paciente;
+use App\Services\TratamientoIndicado;
 use App\Support\Momentos;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,9 +14,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * Paso 2 del registro: tipo de pantalla, letra, avisos y medicamentos con su horario.
- * Lo que indicó el profesional llega como pauta por momentos con las horas que elige el paciente;
- * lo que añade el paciente, con cantidad y horas libres.
+ * Paso 2 del registro: letra, avisos, medicamentos con su horario y suplementos.
+ * De lo que indicó el profesional solo se aceptan las horas que elige el paciente; lo que añade el paciente
+ * lleva cantidad y horas libres.
  */
 class ConfiguracionRequest extends FormRequest
 {
@@ -28,6 +30,21 @@ class ConfiguracionRequest extends FormRequest
         return [fn (Validator $validator) => $this->validarPautasPorMomentos($validator, conHoras: true)];
     }
 
+    /**
+     * La pauta indicada por el profesional manda sobre lo que envíe el formulario.
+     */
+    protected function prepareForValidation(): void
+    {
+        $paciente = Paciente::query()->find($this->session()->get('onboarding.perfil.paciente_id'));
+        $enviados = $this->input('tratamientos');
+
+        if ($paciente?->estado === EstadoPaciente::Pendiente) {
+            $indicado = app(TratamientoIndicado::class);
+
+            $this->merge(['tratamientos' => $indicado->fijar($indicado->propuesta($paciente), is_array($enviados) ? $enviados : [])]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -39,8 +56,7 @@ class ConfiguracionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'vista' => ['required', Rule::enum(Vista::class)],
-            'tamano_letra' => ['required', 'integer', 'max:26', $this->input('vista') === Vista::Simple->value ? 'min:18' : 'min:14'],
+            'tamano_letra' => ['required', 'integer', 'between:14,26'],
             'tipo_notificacion' => ['required', Rule::enum(TipoNotificacion::class)],
             'tratamientos' => ['required', 'array', 'min:1', 'max:10'],
             'tratamientos.*.farmaco_id' => ['nullable', 'integer', Rule::exists('farmacos', 'id')->where('activo', true)->where('pendiente_revision', false)],
@@ -61,6 +77,8 @@ class ConfiguracionRequest extends FormRequest
             'tratamientos.*.dias.*' => ['integer', 'between:1,7'],
             'tratamientos.*.duracion_unidad' => ['required', Rule::in(['indefinido', 'dias', 'semanas', 'meses'])],
             'tratamientos.*.duracion_valor' => ['nullable', 'required_unless:tratamientos.*.duracion_unidad,indefinido', 'integer', 'between:1,365'],
+            'suplementos' => ['nullable', 'array', 'max:10'],
+            'suplementos.*' => ['nullable', 'string', 'max:120'],
         ];
     }
 

@@ -2,7 +2,6 @@
 
 use App\Enums\EstadoToma;
 use App\Enums\TipoNotificacion;
-use App\Enums\Vista;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
 use App\Models\Paciente;
@@ -35,13 +34,12 @@ it('saves the settings and applies the language', function () {
     $cliente = comoPaciente($paciente);
 
     $cliente->put(route('paciente.perfil.ajustes'), [
-        'tipo_notificacion' => 'diaria', 'idioma' => 'ca', 'vista' => 'simple', 'tamano_letra' => 20,
+        'tipo_notificacion' => 'diaria', 'idioma' => 'ca', 'tamano_letra' => 20,
     ])->assertRedirect(route('paciente.perfil'));
 
     expect($paciente->fresh())
         ->tipo_notificacion->toBe(TipoNotificacion::Diaria)
         ->idioma->toBe('ca')
-        ->vista->toBe(Vista::Simple)
         ->tamano_letra->toBe(20);
 
     $cliente->get(route('paciente.inicio'))->assertSee('lang="ca"', false)->assertSee('Registra una presa');
@@ -49,7 +47,7 @@ it('saves the settings and applies the language', function () {
 
 it('rejects a language that is not offered', function () {
     comoPaciente(Paciente::factory()->create())
-        ->put(route('paciente.perfil.ajustes'), ['tipo_notificacion' => 'toma', 'idioma' => 'fr', 'vista' => 'completa', 'tamano_letra' => 16])
+        ->put(route('paciente.perfil.ajustes'), ['tipo_notificacion' => 'toma', 'idioma' => 'fr', 'tamano_letra' => 16])
         ->assertSessionHasErrors('idioma');
 });
 
@@ -87,6 +85,19 @@ it('removes a medication, keeps its history and deletes its future doses', funct
         ->and(Toma::find($historial->id))->not->toBeNull()
         ->and(Toma::find($futura->id))->toBeNull()
         ->and($quedan->fresh()->activo)->toBeTrue();
+});
+
+it('does not let the patient remove what the doctor indicated', function () {
+    $paciente = Paciente::factory()->create();
+    Tratamiento::factory()->for($paciente)->has(Pauta::factory())->create();
+    $indicado = Tratamiento::factory()->for($paciente)
+        ->has(Pauta::factory()->state(['horas' => ['09:00'], 'momentos' => ['manana' => ['cantidad' => 1, 'hora' => '09:00']]]))->create();
+    $cliente = comoPaciente($paciente);
+
+    $cliente->get(route('paciente.perfil'))->assertDontSee(route('paciente.perfil.tratamientos.destroy', $indicado), false);
+    $cliente->delete(route('paciente.perfil.tratamientos.destroy', $indicado))->assertRedirect(route('paciente.perfil'))->assertSessionHas('aviso');
+
+    expect($indicado->fresh()->activo)->toBeTrue();
 });
 
 it('keeps at least one active medication', function () {

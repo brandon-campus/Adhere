@@ -6,6 +6,11 @@ return [
         'medico' => 'Healthcare professional',
         'admin_centro' => 'Centre administrator',
     ],
+    'profesion' => [
+        'medicina' => 'Doctor',
+        'enfermeria' => 'Nurse',
+        'farmacia' => 'Pharmacist',
+    ],
     'dimension_oms' => [
         'paciente' => 'Patient-related',
         'tratamiento' => 'Therapy-related',

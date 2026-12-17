@@ -87,12 +87,7 @@ class TomaController extends Controller
 
         return view('paciente.barreras.create', [
             'toma' => $toma->load('tratamiento.farmaco'),
-            'opciones' => Barrera::query()
-                ->where('activa', true)
-                ->whereNotNull('menu')
-                ->orderBy('orden')
-                ->get()
-                ->groupBy(fn (Barrera $barrera): string => $barrera->menu->value),
+            'opciones' => Barrera::opcionesPaciente(),
         ]);
     }
 
@@ -118,7 +113,7 @@ class TomaController extends Controller
         }
 
         return view('paciente.barreras.resultado', [
-            'toma' => $toma->load(['tratamiento.farmaco', 'reportesBarrera.barrera']),
+            'tomas' => $toma->newCollection([$toma->load(['tratamiento.farmaco', 'reportesBarrera.barrera'])]),
         ]);
     }
 
