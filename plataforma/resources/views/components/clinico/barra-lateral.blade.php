@@ -95,16 +95,6 @@
             <x-lucide-users class="size-5 shrink-0" aria-hidden="true" />
             <span class="flex-1">{{ __('Pacientes activos') }}</span>
         </a>
-        <a href="{{ route('clinico.alertas.index') }}" @if ($activa === 'alertas') aria-current="page" @endif
-           class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] transition {{ $enlace($activa === 'alertas') }}">
-            <x-lucide-bell-ring class="size-5 shrink-0" aria-hidden="true" />
-            <span class="flex-1">{{ __('Alertas críticas') }}</span>
-            @if ($alertasPendientes > 0)
-                <span class="tnum min-w-6 rounded-full bg-critico px-2 py-0.5 text-center text-xs font-bold text-white">
-                    {{ $alertasPendientes }}<span class="sr-only"> {{ __('sin revisar') }}</span>
-                </span>
-            @endif
-        </a>
     </nav>
 
     <div class="mt-auto border-t border-white/10 pt-4">

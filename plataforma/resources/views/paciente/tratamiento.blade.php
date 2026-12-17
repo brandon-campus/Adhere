@@ -50,7 +50,7 @@
                             <x-lucide-pill class="size-5 text-salud-600" aria-hidden="true" />{{ $farmaco->nombre_comercial }}
                         </h1>
                         <p class="text-muted">
-                            {{ collect([$farmaco->concentracion, $dosisPauta, $pauta ? implode(' · ', $pauta->horas) : null, $resumenDias])->filter()->join(' · ') }}
+                            {{ collect([$actual->concentracionVigente(), $actual->formaYMarca(), $dosisPauta, $pauta ? implode(' · ', $pauta->horas) : null, $resumenDias])->filter()->join(' · ') }}
                         </p>
                         @if ($tratamientos->count() > 1)
                             <p class="mt-1 text-sm text-muted">{{ __(':actual de :total', ['actual' => $indice + 1, 'total' => $tratamientos->count()]) }}</p>

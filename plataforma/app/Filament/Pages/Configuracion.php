@@ -81,7 +81,8 @@ class Configuracion extends Page
                     Section::make('Alertas')
                         ->icon(Heroicon::OutlinedBellAlert)
                         ->schema([
-                            $this->numero('dias_sin_registro_alerta', 'Días sin registrar para alertar', 1, 60),
+                            $this->numero('dias_sin_registro_alerta', 'Días sin registrar para alertar', 1, 60)
+                                ->helperText('Sin efecto por ahora: las alertas automáticas están desactivadas.'),
                             $this->numero('dias_aviso_inventario', 'Aviso de inventario bajo (días restantes)', 1, 60),
                         ]),
                     Section::make('Privacidad')

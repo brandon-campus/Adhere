@@ -48,7 +48,7 @@ it('lets the doctor indicate a medication on demand when loading the treatment',
         ->assertSee(__('A demanda'));
 
     actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $paciente), ['tratamientos' => [[
-        'farmaco_id' => $this->farmaco->id, 'unidad' => 'sobre', 'a_demanda' => '1',
+        'farmaco_id' => $this->farmaco->id, 'concentracion' => '100 mg', 'unidad' => 'sobre', 'a_demanda' => '1',
         // Con "A demanda" las casillas Mañana / Tarde / Noche se ocultan y se ignoran.
         'momentos' => ['manana' => 0, 'tarde' => 0, 'noche' => 0],
         'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido',

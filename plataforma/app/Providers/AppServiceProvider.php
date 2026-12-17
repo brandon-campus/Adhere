@@ -2,12 +2,9 @@
 
 namespace App\Providers;
 
-use App\Models\Alerta;
 use App\Services\Asistente\ProveedorAsistente;
 use App\Services\Asistente\ProveedorSimulado;
 use App\Services\Asistente\ProveedorWebhook;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 
@@ -33,13 +30,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        View::composer('components.clinico.barra-lateral', function ($view): void {
-            $usuario = auth()->user();
-
-            $view->with('alertasPendientes', $usuario === null ? 0 : Alerta::query()
-                ->whereNull('revisada_at')
-                ->whereHas('paciente', fn (Builder $q): Builder => $q->visiblesPara($usuario))
-                ->count());
-        });
+        //
     }
 }

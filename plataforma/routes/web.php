@@ -120,7 +120,6 @@ Route::prefix('clinico')->name('clinico.')->group(function (): void {
             });
             Route::get('pacientes/{paciente:codigo}', [PacienteController::class, 'show'])->name('pacientes.show');
             Route::post('pacientes/{paciente:codigo}/revision', [PacienteController::class, 'revisar'])->name('pacientes.revision');
-            Route::post('pacientes/{paciente:codigo}/intervenciones', [PacienteController::class, 'guardarIntervencion'])->name('pacientes.intervenciones.store');
             Route::post('pacientes/{paciente:codigo}/pin', [PacienteController::class, 'restablecerPin'])->middleware('throttle:10,1')->name('pacientes.pin.restablecer');
             Route::post('pacientes/{paciente:codigo}/notas', [PacienteController::class, 'guardarNota'])->name('pacientes.notas.store');
         });

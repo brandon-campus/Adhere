@@ -10,6 +10,9 @@
             'farmaco_id' => $t->farmaco_id, 'cantidad' => (float) $t->cantidad, 'unidad' => $t->unidad,
             ...($t->pauta_propuesta ?? []),
         ])->all();
+        // La dosis la indica el profesional: solo se muestra, no se envía en el formulario.
+        $dosisIndicadas = $precarga->mapWithKeys(fn ($t) => [$t->farmaco_id => $t->concentracionVigente()]);
+        $iniciales = collect($iniciales)->map(fn ($t) => [...$t, 'concentracion' => $dosisIndicadas->get((int) ($t['farmaco_id'] ?? 0))])->values()->all();
     @endphp
 
     <div class="grid grid-cols-2 gap-2" aria-hidden="true">

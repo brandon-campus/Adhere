@@ -83,6 +83,11 @@ class ProveedorWebhook implements ProveedorAsistente
             $datos = $datos[0];
         }
 
+        // Si falla el modelo (p. ej. sin créditos), n8n responde 200 con un texto genérico y "error": true.
+        if (is_array($datos) && ($datos['error'] ?? false) === true) {
+            throw new AsistenteNoDisponibleException("Webhook del asistente: el flujo de n8n avisó de un error (conversación {$conversacion->id}).");
+        }
+
         $texto = is_array($datos) ? ($datos['respuesta'] ?? null) : null;
 
         if (! is_string($texto) || blank(trim($texto)) || ! is_bool($datos['alarma'] ?? null)) {

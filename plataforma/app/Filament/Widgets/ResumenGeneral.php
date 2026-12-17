@@ -6,12 +6,10 @@ use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
 use App\Enums\NivelAdherencia;
 use App\Enums\Rol;
-use App\Enums\TipoAlerta;
 use App\Filament\Resources\Farmacos\FarmacoResource;
 use App\Filament\Resources\Pacientes\PacienteResource;
 use App\Filament\Resources\Profesionales\ProfesionalResource;
 use App\Filament\Resources\SolicitudesEliminacion\SolicitudEliminacionResource;
-use App\Models\Alerta;
 use App\Models\Centro;
 use App\Models\Farmaco;
 use App\Models\Paciente;
@@ -39,7 +37,6 @@ class ResumenGeneral extends StatsOverviewWidget
             $this->pacientes(),
             $this->adherencia(),
             $this->tomasDeHoy(),
-            $this->alertas(),
             $this->profesionales(),
             $this->pendientes(),
         ];
@@ -100,23 +97,6 @@ class ResumenGeneral extends StatsOverviewWidget
                 $hoy[EstadoToma::SinRegistro->value],
             ))
             ->icon(Heroicon::OutlinedClock);
-    }
-
-    private function alertas(): Stat
-    {
-        $abiertas = Alerta::query()->whereNull('revisada_at')->selectRaw('tipo, COUNT(*) AS total')->groupBy('tipo')->pluck('total', 'tipo');
-        $total = (int) $abiertas->sum();
-        $criticas = (int) ($abiertas[TipoAlerta::Critica->value] ?? 0);
-
-        return Stat::make('Alertas sin revisar', $total)
-            ->description(sprintf(
-                '%d adherencia crítica · %d sin registro · %d inventario',
-                $criticas,
-                (int) ($abiertas[TipoAlerta::SinRegistro->value] ?? 0),
-                (int) ($abiertas[TipoAlerta::Inventario->value] ?? 0),
-            ))
-            ->color($criticas > 0 ? 'danger' : 'gray')
-            ->icon(Heroicon::OutlinedBellAlert);
     }
 
     private function profesionales(): Stat

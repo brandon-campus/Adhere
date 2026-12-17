@@ -257,6 +257,33 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 - El middleware `pin.cambiado` (`ExigirCambioPin`) manda al paciente a `paciente/cambiar-pin` hasta que elija uno nuevo; solo deja pasar esas rutas y "salir".
 - Auditoría: acción `restablecer_pin`.
 
+## Barreras: catálogo OMS y fuentes unidas (15/12/2026)
+
+- **Catálogo:** `BarrerasSeeder` carga las 27 subbarreras del Excel de Paula y 3 opciones que agrupan varias. Solo crea las que faltan, así no pisa lo editado en administración. La migración lo carga sola si ya había barreras.
+- Las 10 barreras provisionales quedan inactivas, no borradas: hay tomas que las usan.
+- `menu` (`principal`, `otro` o vacío) reemplaza a `en_vista_simple`. Sin menú, la barrera solo clasifica lo que detecta el asistente.
+- **"No la tomé":** un solo motivo. "Otra cosa distinta" se guarda con `barrera_id` null ("Sin clasificar"). Ya no hay texto libre.
+- **Ficha clínica:** `BarrerasPaciente` junta los motivos marcados y lo que detecta el asistente, siempre 90 días. La tabla y las dimensiones salen de ahí. Reemplaza al filtro 7/30/90.
+- `DimensionOms::desdeTexto()` convierte la dimensión del asistente; si la barrera está en el catálogo, manda la del catálogo.
+- `sugerencia_medico` queda vacía hasta tener textos validados.
+- **Webhook:** `"error": true` se trata como fallo: no se guarda y el paciente puede reintentar.
+- [A CONFIRMAR] "Me sienta mal o me preocupa" se guarda como 3.1 (tratamiento).
+
+## Dosis, forma y marca por tratamiento (15/12/2026)
+
+- `tratamientos` guarda `concentracion` (la dosis: "20 mg"), `forma_farmaceutica` y `nombre_comercial`. Sin dosis propia se muestra la de la biblioteca.
+- La dosis es obligatoria cuando el profesional añade un medicamento; en los que ya estaban en curso, opcional, para no bloquear un cambio de pauta. Forma y marca son opcionales.
+- Las fija el profesional: al registrarse, se copian de lo indicado y se ignora lo que envíe el formulario del paciente.
+- Cambiar solo la dosis, la forma o la marca queda en la auditoría y no regenera la pauta ni las tomas.
+- Los tres formularios del profesional muestran un resumen ("Enalapril 20 mg · 1-0-0") antes de guardar.
+
+## Ficha del paciente (15/12/2026)
+
+- **Una sola tabla:** "Detalle de medicación" reúne la pauta, las barreras y las acciones. "Editar" abre un medicamento (pauta, dosis, forma, marca y activado en la app). La pantalla global "Editar tratamiento" y el PATCH de seguimiento siguen en el código, pero ya no tienen enlace.
+- **Dosis extra:** debajo de la tabla, como "Sobreuso/dosis extra", solo si hay alguna.
+- **Intervenciones:** solo las de Adhere. Se quitó el formulario manual. Las registradas antes por el equipo se conservan en la base, sin mostrarse.
+- **Alertas:** sin enlace, contador ni indicador en el Escritorio, y `alertas:generar` no está programado. Se conservan la página, el comando y los datos. Sustituye a lo indicado antes sobre el recálculo horario. El aviso "Cambios al registrarse" sigue en la ficha.
+
 ## Puntos [A CONFIRMAR] y valor por defecto aplicado
 
 | Punto | Valor aplicado | Dónde se cambia |

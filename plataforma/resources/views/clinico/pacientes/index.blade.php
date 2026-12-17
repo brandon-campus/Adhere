@@ -116,7 +116,7 @@
                                 <td class="px-6 py-6">
                                     <ul class="flex flex-wrap gap-2.5">
                                         @foreach ($fila['medicamentos'] as $medicamento)
-                                            @php $descripcion = $medicamento['tratamiento']->farmaco->nombre_comercial.': '.($medicamento['porcentaje'] === null ? __('sin datos') : $medicamento['porcentaje'].' %').' ('.$medicamento['nivel']->etiqueta().')'; @endphp
+                                            @php $descripcion = $medicamento['tratamiento']->nombreConDosis().': '.($medicamento['porcentaje'] === null ? __('sin datos') : $medicamento['porcentaje'].' %').' ('.$medicamento['nivel']->etiqueta().')'; @endphp
                                             <li>
                                                 <x-clinico.semaforo :nivel="$medicamento['nivel']" tamano="md" title="{{ $descripcion }}" />
                                                 <span class="sr-only">{{ $descripcion }}</span>

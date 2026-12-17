@@ -57,7 +57,16 @@ class AltaPaciente
             $paciente->tratamientos()->whereDoesntHave('pautas')->delete();
 
             foreach ($configuracion['tratamientos'] as $datos) {
-                $this->plan->crear($paciente, $datos);
+                // La dosis, la forma y la marca las fija el profesional: se toman de lo indicado, no del formulario.
+                $farmacoId = filled($datos['farmaco_id'] ?? null) ? (int) $datos['farmaco_id'] : null;
+                $indicado = $farmacoId !== null ? $propuesta->firstWhere('farmaco_id', $farmacoId) : null;
+
+                $this->plan->crear($paciente, [
+                    ...$datos,
+                    'concentracion' => $indicado?->concentracion,
+                    'forma_farmaceutica' => $indicado?->forma_farmaceutica,
+                    'nombre_comercial' => $indicado?->nombre_comercial,
+                ]);
             }
         });
 

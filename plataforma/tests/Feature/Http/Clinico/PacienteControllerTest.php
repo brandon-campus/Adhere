@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\DimensionOms;
 use App\Enums\OrigenIntervencion;
 use App\Models\Barrera;
 use App\Models\BarreraDetectada;
@@ -50,7 +51,7 @@ it('shows one traffic-light square per medication with its adherence', function 
 
     actingAs($medico)->get(route('clinico.pacientes.index'))
         ->assertOk()
-        ->assertSee($tratamiento->farmaco->nombre_comercial.': 75 % ('.__('enums.nivel.mejorable').')');
+        ->assertSee($tratamiento->nombreConDosis().': 75 % ('.__('enums.nivel.mejorable').')');
 });
 
 it('runs a constant number of queries regardless of the number of patients', function () {
@@ -108,35 +109,54 @@ it('shows one medication table with schedule, start, phase and the assistant bar
     Pauta::factory()->for($reciente)->create(['horas' => ['08:00', '21:00'], 'inicio' => '2026-10-20']);
     $antiguo = Tratamiento::factory()->for($paciente)->create();
     Pauta::factory()->for($antiguo)->create(['horas' => ['14:00'], 'inicio' => '2025-05-15']);
-    $olvido = Barrera::factory()->create(['texto' => ['es' => 'Me olvidé'], 'sugerencia_medico' => ['es' => 'Asociar la toma al desayuno.']]);
+    $olvido = Barrera::factory()->create(['nombre' => 'Olvido simple', 'dimension_oms' => DimensionOms::Paciente, 'texto' => ['es' => 'Me olvidé'], 'sugerencia_medico' => ['es' => 'Asociar la toma al desayuno.']]);
     foreach (range(1, 2) as $dia) {
         TomaBarrera::factory()->for($olvido)->for(Toma::factory()->noTomada()->for($reciente)->state(['programada_para' => now()->subDays($dia)]))->create();
     }
-    // Detecciones del asistente: cuentan todas, también las que antes se descartaban.
-    BarreraDetectada::factory()->for($paciente)->for($reciente)->create(['subbarrera' => 'Olvido']);
-    BarreraDetectada::factory()->for($paciente)->for($reciente)->descartada()->create(['subbarrera' => 'Olvido']);
-    BarreraDetectada::factory()->for($paciente)->create(['tratamiento_id' => null, 'subbarrera' => 'Miedo a efectos']);
+    // Detecciones del asistente: se suman a los motivos marcados y cuentan todas, también las que antes se descartaban.
+    BarreraDetectada::factory()->for($paciente)->for($reciente)->for($olvido, 'barrera')->descartada()->create(['subbarrera' => 'Se le olvida']);
+    BarreraDetectada::factory()->for($paciente)->for($reciente)->create(['subbarrera' => 'Desánimo', 'dimension' => 'Factores socioeconómicos']);
+    BarreraDetectada::factory()->for($paciente)->create(['tratamiento_id' => null, 'subbarrera' => 'Miedo a efectos', 'dimension' => 'Desconocida']);
     Intervencion::factory()->for($paciente)->create(['origen' => OrigenIntervencion::Asistente, 'user_id' => null, 'texto' => '[DEMO] Recordatorio del asistente', 'fecha' => '2026-11-12']);
     Intervencion::factory()->for($paciente)->for($medico, 'autor')->create(['texto' => '[DEMO] Llamada del médico', 'fecha' => '2026-11-11']);
 
     $respuesta = actingAs($medico)->get(route('clinico.pacientes.show', $paciente));
 
-    // Un solo bloque de intervenciones (Adhere y equipo) y uno de sugerencias (asistente y catálogo).
+    // Un solo bloque de intervenciones (solo las de Adhere) y uno de sugerencias (asistente y catálogo).
     expect(substr_count($respuesta->getContent(), __('Intervenciones realizadas')))->toBe(1)
         ->and(substr_count($respuesta->getContent(), __('Sugerencias para el facultativo')))->toBe(1);
 
     $respuesta
         ->assertOk()
         ->assertSee(now()->translatedFormat('F'))
-        ->assertSeeInOrder([__('Detalle de medicación'), $reciente->farmaco->nombre_comercial, '1-0-1', '20/10/2026', __('Iniciación'), 'Olvido', '(x2)'])
+        ->assertSeeInOrder([__('Detalle de medicación'), $reciente->farmaco->nombre_comercial, '1-0-1', '20/10/2026', __('Iniciación'), 'Olvido simple', '(x3)', 'Desánimo', '(x1)'])
         ->assertSeeInOrder([$antiguo->farmaco->nombre_comercial, '0-1-0', '15/5/2025', __('Implementación'), __('Ninguna')])
         ->assertSeeInOrder([__('Sin medicamento identificado'), 'Miedo a efectos', '(x1)'])
-        ->assertSeeInOrder([__('Intervenciones realizadas'), '[DEMO] Recordatorio del asistente', 'Adhere', '[DEMO] Llamada del médico', $medico->name])
+        // Las mismas 5 barreras, por dimensión.
+        ->assertViewHas('dimensiones', fn ($filas): bool => $filas->mapWithKeys(fn (array $f): array => [$f['dimension']?->value ?? 'sin' => $f['total']])->all()
+            === ['paciente' => 3, 'tratamiento' => 0, 'enfermedad' => 0, 'sistema' => 0, 'socioeconomica' => 1, 'sin' => 1])
+        ->assertSee(__('Sin clasificar'))
+        ->assertSeeInOrder([__('Intervenciones realizadas'), '[DEMO] Recordatorio del asistente'])
+        ->assertDontSee('[DEMO] Llamada del médico')
+        // Sin tomas extra, no se menciona el sobreuso.
+        ->assertDontSee(__('Sobreuso/dosis extra:'))
         ->assertSeeInOrder([__('Sugerencias para el facultativo'), 'Asociar la toma al desayuno.'])
         // Una sola tabla y sin revisión de barreras.
         ->assertDontSee(__('Informe del asistente'))
         ->assertDontSee(__('Descartar'))
         ->assertDontSee('barreras-detectadas');
+});
+
+it('shows the extra doses below the table only when there are any', function () {
+    $this->travelTo('2026-11-13 10:00:00');
+    $medico = User::factory()->medico()->create();
+    $paciente = Paciente::factory()->for($medico, 'medico')->create();
+    $tratamiento = Tratamiento::factory()->for($paciente)->create();
+    Pauta::factory()->for($tratamiento)->create();
+    Toma::factory()->count(2)->tomada()->for($tratamiento)->sequence(fn ($s) => ['programada_para' => now()->subDays($s->index + 1)])->create(['extra' => true]);
+
+    actingAs($medico)->get(route('clinico.pacientes.show', $paciente))
+        ->assertSeeInOrder([__('Sobreuso/dosis extra:'), $tratamiento->nombreConDosis().' (2 dosis)']);
 });
 
 it('shows how many times an as-needed medication was used instead of its schedule', function () {
@@ -154,26 +174,22 @@ it('shows how many times an as-needed medication was used instead of its schedul
         ->assertSeeInOrder([$inhalador->farmaco->nombre_comercial, __('A demanda'), trans_choice('Usado :count vez|Usado :count veces', 3)]);
 });
 
-it('records a manual intervention and an encrypted clinical note', function () {
+it('records an encrypted clinical note', function () {
     $medico = User::factory()->medico()->create();
     $paciente = Paciente::factory()->for($medico, 'medico')->create();
 
-    actingAs($medico)->post(route('clinico.pacientes.intervenciones.store', $paciente), ['fecha' => now()->toDateString(), 'texto' => 'Llamada para revisar horarios'])
-        ->assertRedirect(route('clinico.pacientes.show', $paciente));
     actingAs($medico)->post(route('clinico.pacientes.notas.store', $paciente), ['texto' => 'Refiere mareos'])
         ->assertRedirect(route('clinico.pacientes.show', $paciente));
 
-    expect($paciente->intervenciones()->sole()->texto)->toBe('Llamada para revisar horarios')
-        ->and(DB::table('notas_clinicas')->value('texto'))->not->toBe('Refiere mareos')
+    expect(DB::table('notas_clinicas')->value('texto'))->not->toBe('Refiere mareos')
         ->and($paciente->notasClinicas()->sole()->texto)->toBe('Refiere mareos');
 });
 
-it('forbids writing interventions or notes on another doctor patient', function (string $ruta, array $datos) {
+it('forbids writing notes on another doctor patient', function (string $ruta, array $datos) {
     $paciente = Paciente::factory()->create();
 
     actingAs(User::factory()->medico()->create())->post(route($ruta, $paciente), $datos)->assertForbidden();
 })->with([
-    'intervention' => ['clinico.pacientes.intervenciones.store', ['fecha' => '2026-11-01', 'texto' => 'x']],
     'note' => ['clinico.pacientes.notas.store', ['texto' => 'x']],
 ]);
 

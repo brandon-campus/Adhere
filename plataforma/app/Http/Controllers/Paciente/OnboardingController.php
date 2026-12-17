@@ -87,8 +87,9 @@ class OnboardingController extends Controller
         $precarga = Tratamiento::query()
             ->where('paciente_id', $perfil['paciente_id'])
             ->whereDoesntHave('pautas')
+            ->with('farmaco')
             ->orderBy('id')
-            ->get(['farmaco_id', 'cantidad', 'unidad', 'pauta_propuesta']);
+            ->get(['farmaco_id', 'concentracion', 'cantidad', 'unidad', 'pauta_propuesta']);
 
         return view('paciente.onboarding.configuracion', [
             'farmacos' => Farmaco::query()

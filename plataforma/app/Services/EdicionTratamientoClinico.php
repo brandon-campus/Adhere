@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\FormaFarmaceutica;
 use App\Models\AuditoriaAcceso;
 use App\Models\Paciente;
 use App\Models\Pauta;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * El profesional edita el tratamiento de un paciente ya registrado (pedido de la clienta, 27/11):
- * añade medicamentos, cambia la pauta (Mañana · Tarde · Noche) o la unidad, días y duración, y suspende medicamentos.
+ * añade medicamentos, cambia la dosis, la forma, la marca, la pauta (Mañana · Tarde · Noche), la unidad, los días o la
+ * duración, y suspende medicamentos.
  * - Nunca se borra nada: el historial de tomas se conserva y solo se regeneran las tomas futuras pendientes.
  * - Lo añadido (o un momento nuevo) queda con las horas por confirmar: el paciente las elige en su app.
  * - Cada guardado con cambios queda en la auditoría: quién, cuándo y qué cambió.
@@ -62,16 +64,10 @@ class EdicionTratamientoClinico
                 }
 
                 $enviados[] = $tratamiento->id;
-                $antes = $this->comparable($tratamiento, $tratamiento->pautaVigente);
-                $despues = $this->comparable($tratamiento, null, $fila);
+                $modificado = $this->aplicarCambios($tratamiento, $fila);
 
-                if ($antes != $despues) {
-                    $this->plan->cambiarPautaPorProfesional($tratamiento, $fila);
-                    $cambios['modificados'][] = [
-                        'medicamento' => $tratamiento->farmaco->nombre_comercial,
-                        'antes' => ResumenPauta::texto($antes),
-                        'despues' => ResumenPauta::texto($despues),
-                    ];
+                if ($modificado !== null) {
+                    $cambios['modificados'][] = $modificado;
                 }
             }
 
@@ -110,26 +106,20 @@ class EdicionTratamientoClinico
     }
 
     /**
-     * Ficha del paciente: cambia la pauta de un medicamento en curso. Devuelve si había cambios.
+     * Ficha del paciente: cambia la pauta o los datos (dosis, forma, marca) de un medicamento en curso. Devuelve si había cambios.
      *
      * @param  array<string, mixed>  $fila
      */
     public function modificar(Tratamiento $tratamiento, User $profesional, array $fila, ?string $ip = null): bool
     {
         return DB::transaction(function () use ($tratamiento, $profesional, $fila, $ip): bool {
-            $antes = $this->comparable($tratamiento, $tratamiento->pautaVigente);
-            $despues = $this->comparable($tratamiento, null, $fila);
+            $modificado = $this->aplicarCambios($tratamiento, $fila);
 
-            if ($antes == $despues) {
+            if ($modificado === null) {
                 return false;
             }
 
-            $this->plan->cambiarPautaPorProfesional($tratamiento, $fila);
-            $this->auditar($tratamiento->paciente, $profesional, ['modificados' => [[
-                'medicamento' => $tratamiento->farmaco->nombre_comercial,
-                'antes' => ResumenPauta::texto($antes),
-                'despues' => ResumenPauta::texto($despues),
-            ]]], $ip);
+            $this->auditar($tratamiento->paciente, $profesional, ['modificados' => [$modificado]], $ip);
 
             return true;
         });
@@ -178,6 +168,72 @@ class EdicionTratamientoClinico
             'detalle' => [...['anadidos' => [], 'modificados' => [], 'suspendidos' => []], ...$detalle],
             'ip' => $ip,
         ]);
+    }
+
+    /**
+     * Guarda lo que cambió en un medicamento en curso. La pauta (y sus tomas futuras) solo se regenera si cambió la
+     * pauta: corregir la dosis, la forma o la marca no toca las tomas. Null si no había cambios.
+     *
+     * @param  array<string, mixed>  $fila
+     * @return array{medicamento: string, antes: string, despues: string}|null
+     */
+    private function aplicarCambios(Tratamiento $tratamiento, array $fila): ?array
+    {
+        $pautaAntes = $this->comparable($tratamiento, $tratamiento->pautaVigente);
+        $pautaDespues = $this->comparable($tratamiento, null, $fila);
+        $datosAntes = $this->datosDelFarmaco($tratamiento);
+        // Solo cuentan los campos que envía el formulario.
+        $datosDespues = [...$datosAntes, ...array_map(
+            fn (mixed $valor): ?string => filled($valor) ? trim((string) $valor) : null,
+            array_intersect_key($fila, $datosAntes),
+        )];
+        // La dosis se cambia, pero no se borra.
+        $datosDespues['concentracion'] ??= $datosAntes['concentracion'];
+        $cambianDatos = $datosAntes !== $datosDespues;
+
+        if ($pautaAntes == $pautaDespues && ! $cambianDatos) {
+            return null;
+        }
+
+        if ($cambianDatos) {
+            $tratamiento->update($datosDespues);
+        }
+
+        if ($pautaAntes != $pautaDespues) {
+            $this->plan->cambiarPautaPorProfesional($tratamiento, $fila);
+        }
+
+        return [
+            'medicamento' => $tratamiento->farmaco->nombre_comercial,
+            'antes' => $this->resumen($cambianDatos ? $datosAntes : [], $pautaAntes),
+            'despues' => $this->resumen($cambianDatos ? $datosDespues : [], $pautaDespues),
+        ];
+    }
+
+    /**
+     * @return array{concentracion: string|null, forma_farmaceutica: string|null, nombre_comercial: string|null}
+     */
+    private function datosDelFarmaco(Tratamiento $tratamiento): array
+    {
+        return [
+            'concentracion' => $tratamiento->concentracionVigente(),
+            'forma_farmaceutica' => $tratamiento->forma_farmaceutica?->value,
+            'nombre_comercial' => $tratamiento->nombre_comercial,
+        ];
+    }
+
+    /**
+     * @param  array{concentracion?: string|null, forma_farmaceutica?: string|null, nombre_comercial?: string|null}  $datos
+     * @param  array<string, mixed>  $pauta
+     */
+    private function resumen(array $datos, array $pauta): string
+    {
+        return collect([
+            $datos['concentracion'] ?? null,
+            FormaFarmaceutica::tryFrom($datos['forma_farmaceutica'] ?? '')?->etiqueta(),
+            $datos['nombre_comercial'] ?? null,
+            ResumenPauta::texto($pauta),
+        ])->filter()->join(' · ');
     }
 
     /**

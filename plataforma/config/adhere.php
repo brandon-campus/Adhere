@@ -75,10 +75,6 @@ return [
         // [A CONFIRMAR con la clienta] Sugerencia al médico: misma subbarrera N o más veces en D días.
         'sugerencia_min_veces' => (int) env('ASISTENTE_SUGERENCIA_MIN_VECES', 2),
         'sugerencia_dias' => (int) env('ASISTENTE_SUGERENCIA_DIAS', 30),
-
-        // Periodos del informe del asistente en la ficha clínica (días) y el de por defecto.
-        'periodos_informe' => [7, 30, 90],
-        'periodo_informe' => 30,
     ],
 
     // Autoría que se muestra en la app del paciente ("adhere by …").

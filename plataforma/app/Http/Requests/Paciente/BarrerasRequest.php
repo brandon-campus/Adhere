@@ -8,10 +8,15 @@ use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * "¿Por qué no la has tomado?": una o varias barreras y/o un motivo libre.
+ * "¿Por qué no la has tomado?": un solo motivo, del catálogo u "Otra cosa distinta".
  */
 class BarrerasRequest extends FormRequest
 {
+    /**
+     * Valor de "Otra cosa distinta": no corresponde a ninguna barrera del catálogo.
+     */
+    public const OTRA = 'otra';
+
     /**
      * Solo el propio paciente registra sus tomas; se comprueba antes de validar.
      */
@@ -34,9 +39,10 @@ class BarrerasRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'barreras' => ['nullable', 'array', 'required_without:otro'],
-            'barreras.*' => ['integer', Rule::exists('barreras', 'id')->where('activa', true)],
-            'otro' => ['nullable', 'string', 'max:300'],
+            'motivo' => ['required', Rule::when(
+                $this->input('motivo') !== self::OTRA,
+                ['integer', Rule::exists('barreras', 'id')->where('activa', true)->whereNotNull('menu')],
+            )],
         ];
     }
 
@@ -46,7 +52,15 @@ class BarrerasRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'barreras.required_without' => __('Elige al menos un motivo.'),
+            'motivo.required' => __('Elige un motivo.'),
         ];
+    }
+
+    /**
+     * Barrera elegida, o null si es "Otra cosa distinta".
+     */
+    public function barreraId(): ?int
+    {
+        return $this->validated('motivo') === self::OTRA ? null : (int) $this->validated('motivo');
     }
 }

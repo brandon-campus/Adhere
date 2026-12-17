@@ -86,7 +86,7 @@
                         @foreach ($paciente->tratamientos as $tratamiento)
                             <li class="flex min-h-14 items-center gap-3 px-4">
                                 <span class="flex-1">
-                                    <span class="font-semibold text-navy">{{ $tratamiento->farmaco->nombre_comercial }}</span>
+                                    <span class="font-semibold text-navy">{{ $tratamiento->nombreConDosis() }}</span>
                                     @if ($tratamiento->farmaco->pendiente_revision)
                                         <span class="text-sm text-muted">({{ __('pendiente de revisión') }})</span>
                                     @endif

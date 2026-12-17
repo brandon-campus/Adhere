@@ -14,7 +14,8 @@ use Illuminate\View\View;
 
 /**
  * Alertas críticas de los pacientes del profesional (PRD §5.9).
- * Se generan cada hora con `alertas:generar`.
+ * Sin enlace en el panel ni generación automática por el momento (pedido de la clienta, diciembre 2026);
+ * "Marcar revisada" se usa en la ficha para los cambios al registrarse.
  */
 class AlertaController extends Controller
 {

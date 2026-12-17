@@ -8,7 +8,7 @@
         <span class="flex size-11 items-center justify-center rounded-full bg-navy-50 text-navy"><x-lucide-clipboard-check class="size-5" aria-hidden="true" /></span>
         <h1 class="text-2xl font-bold">{{ __('Anotado') }}</h1>
     </div>
-    <p class="mt-2">{!! __('Tu profesional sanitario podrá ver por qué no tomaste :medicamento.', ['medicamento' => '<strong>'.e($farmaco->nombre_comercial).'</strong>']) !!}</p>
+    <p class="mt-2">{{ __('Gracias por contárnoslo. Si te apetece resolver alguna duda o ver ideas para este momento, aquí tienes el asistente.') }}</p>
 
     @if ($conRecomendacion->isNotEmpty())
         <section class="mt-6 space-y-3" aria-labelledby="titulo-reco">
@@ -33,7 +33,8 @@
         </details>
     @endif
 
-    <div class="mt-auto pt-8">
-        <a href="{{ route('paciente.inicio') }}" class="btn-primario w-full">{{ __('Volver al inicio') }}</a>
+    <div class="mt-auto flex flex-col gap-3 pt-8">
+        <a href="{{ route('paciente.asistente') }}" class="btn-primario w-full">{{ __('Resolver dudas con el asistente') }}</a>
+        <a href="{{ route('paciente.inicio') }}" class="btn-secundario w-full">{{ __('Volver al inicio') }}</a>
     </div>
 </x-layouts.paciente>

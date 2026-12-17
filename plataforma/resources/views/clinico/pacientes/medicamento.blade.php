@@ -1,4 +1,4 @@
-@php $titulo = $tratamiento ? __('Modificar medicamento') : __('Añadir medicamento'); @endphp
+@php $titulo = $tratamiento ? __('Editar medicamento') : __('Añadir medicamento'); @endphp
 <x-layouts.clinico :titulo="$titulo" activa="pacientes">
     <div class="mx-auto max-w-3xl">
         <a href="{{ route('clinico.pacientes.show', $paciente) }}" class="inline-flex min-h-11 items-center gap-2 font-semibold text-navy hover:underline">
@@ -21,17 +21,33 @@
                       farmacos: @js($farmacos),
                       iniciales: @js(old('tratamientos') ? array_values(old('tratamientos')) : ($iniciales ?: [[]])),
                       enfermedades: @js($enfermedadesPaciente->map(fn ($id) => (int) $id)->values()),
-                  })">
+                  })"
+                  @submit="revisar($event)">
                 @csrf
                 @if ($tratamiento)
                     @method('PUT')
                 @endif
 
+                <x-tratamientos.resumen />
+
+                <div x-show="!revisando" class="space-y-8">
                 <x-tratamientos.editor :legend="__('Medicamento')" :libre="false" por-momentos unico />
+
+                @if ($tratamiento)
+                    <div>
+                        <input type="hidden" name="seguimiento_app" value="0">
+                        <label class="flex min-h-12 cursor-pointer items-center gap-3 font-semibold text-navy">
+                            <input type="checkbox" name="seguimiento_app" value="1" class="size-5 shrink-0 accent-navy" aria-describedby="ayuda-seguimiento" @checked((bool) old('seguimiento_app', $tratamiento->seguimiento_app))>
+                            {{ __('Activado en la app del paciente') }}
+                        </label>
+                        <p id="ayuda-seguimiento" class="text-sm text-muted">{{ __('Si lo desactivas, el paciente deja de verlo, no se programan tomas y no cuenta para la adherencia.') }}</p>
+                    </div>
+                @endif
 
                 <div class="flex justify-end gap-3 border-t border-borde pt-6">
                     <a href="{{ route('clinico.pacientes.show', $paciente) }}" class="btn-secundario">{{ __('Cancelar') }}</a>
-                    <button type="submit" class="btn-primario"><x-lucide-check class="size-5" aria-hidden="true" />{{ __('Guardar') }}</button>
+                    <button type="submit" class="btn-primario"><x-lucide-check class="size-5" aria-hidden="true" />{{ __('Revisar y guardar') }}</button>
+                </div>
                 </div>
             </form>
         </div>

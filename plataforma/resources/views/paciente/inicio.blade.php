@@ -2,7 +2,7 @@
     @php
         $describir = fn ($toma) => [
             'id' => $toma->id,
-            'nombre' => $toma->tratamiento->farmaco->nombre_comercial,
+            'nombre' => $toma->tratamiento->nombreConDosis(),
             'dosis' => $toma->dosis(),
             'hora' => $toma->programada_para->format('H:i'),
             // Instante programado (ms), para avisar si se registra lejos de la hora habitual.
@@ -160,7 +160,7 @@
                         class="card mb-2 flex min-h-16 w-full items-center gap-3 p-3 text-left hover:border-navy/40">
                         <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy"><x-lucide-pill class="size-5" aria-hidden="true" /></span>
                         <span class="flex-1">
-                            <span class="block font-bold text-navy">{{ $toma->tratamiento->farmaco->nombre_comercial }}</span>
+                            <span class="block font-bold text-navy">{{ $toma->tratamiento->nombreConDosis() }}</span>
                             <span class="block text-muted">{{ $toma->dosis() }}</span>
                         </span>
                         <span class="text-right">
@@ -213,7 +213,7 @@
                                 <span class="flex size-8 shrink-0 items-center justify-center rounded-full {{ $tomada ? 'bg-ok-50 text-ok' : 'bg-aviso-50 text-[#A15C00]' }}">
                                     @if ($tomada) <x-lucide-check class="size-4 stroke-3" aria-hidden="true" /> @else <x-lucide-x class="size-4 stroke-3" aria-hidden="true" /> @endif
                                 </span>
-                                <span class="flex-1"><span class="font-semibold text-navy">{{ $toma->tratamiento->farmaco->nombre_comercial }}</span> <span class="text-muted">· {{ $toma->programada_para->format('H:i') }}</span></span>
+                                <span class="flex-1"><span class="font-semibold text-navy">{{ $toma->tratamiento->nombreConDosis() }}</span> <span class="text-muted">· {{ $toma->programada_para->format('H:i') }}</span></span>
                                 <span class="text-sm text-muted">{{ match (true) {
                                     $toma->extra => __('Toma extra :hora', ['hora' => $toma->registrada_en->format('H:i')]),
                                     $tomada => __('Tomada :hora', ['hora' => $toma->registrada_en->format('H:i')]),
@@ -251,7 +251,7 @@
                                     <form method="POST" action="{{ route('paciente.tomas.a-demanda', $tratamiento) }}">
                                         @csrf
                                         <button type="submit" class="opcion">
-                                            <span>{{ $tratamiento->farmaco->nombre_comercial }} <span class="font-normal text-muted">· {{ $tratamiento->dosis((float) $tratamiento->cantidad) }}</span></span>
+                                            <span>{{ $tratamiento->nombreConDosis() }} <span class="font-normal text-muted">· {{ $tratamiento->dosis((float) $tratamiento->cantidad) }}</span></span>
                                             <span class="font-normal text-muted">{{ __('A demanda') }}</span>
                                         </button>
                                     </form>

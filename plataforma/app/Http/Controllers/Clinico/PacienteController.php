@@ -6,7 +6,6 @@ use App\Enums\EstadoPaciente;
 use App\Enums\TipoAlerta;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Clinico\CrearPacienteRequest;
-use App\Http\Requests\Clinico\IntervencionRequest;
 use App\Http\Requests\Clinico\NotaClinicaRequest;
 use App\Models\AuditoriaAcceso;
 use App\Models\Enfermedad;
@@ -42,8 +41,6 @@ class PacienteController extends Controller
     {
         Gate::authorize('view', $paciente);
 
-        $periodos = config('adhere.asistente.periodos_informe');
-        $periodo = in_array($request->integer('periodo'), $periodos, true) ? $request->integer('periodo') : config('adhere.asistente.periodo_informe');
         $ficha = $resumen->ficha($paciente);
 
         AuditoriaAcceso::query()->create([
@@ -56,8 +53,7 @@ class PacienteController extends Controller
         return view('clinico.pacientes.show', [
             'paciente' => $paciente,
             ...$ficha,
-            'informe' => $informe->generar($paciente, $periodo, $ficha['medicamentos']),
-            'periodos' => $periodos,
+            'informe' => $informe->generar($paciente, $ficha['medicamentos'], $ficha['registrosBarreras']),
             'periodoAdherencia' => $ajustes->entero('periodo_adherencia_dias'),
             'ultimoCambioTratamiento' => AuditoriaAcceso::query()
                 ->where('paciente_id', $paciente->id)
@@ -65,19 +61,11 @@ class PacienteController extends Controller
                 ->with('usuario:id,name')
                 ->latest('id')
                 ->first(),
-            'intervenciones' => $paciente->intervenciones()->deProfesional()->with('autor:id,name')->latest('fecha')->latest('id')->get(),
             'notas' => $paciente->notasClinicas()->with('autor:id,name')->latest()->get(),
             'umbralBuena' => $ajustes->entero('umbral_buena'),
             'umbralMejorable' => $ajustes->entero('umbral_mejorable'),
             'cambiosRegistro' => $paciente->alertas()->where('tipo', TipoAlerta::CambiosRegistro)->whereNull('revisada_at')->first(),
         ]);
-    }
-
-    public function guardarIntervencion(IntervencionRequest $request, Paciente $paciente): RedirectResponse
-    {
-        $paciente->intervenciones()->create([...$request->validated(), 'user_id' => $request->user()->id]);
-
-        return redirect()->route('clinico.pacientes.show', $paciente)->with('estado', __('Intervención registrada.'));
     }
 
     public function guardarNota(NotaClinicaRequest $request, Paciente $paciente): RedirectResponse

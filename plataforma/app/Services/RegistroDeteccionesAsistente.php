@@ -27,7 +27,7 @@ class RegistroDeteccionesAsistente
         $catalogo = null;
 
         foreach ($respuesta->barreras as $barrera) {
-            $catalogo ??= Barrera::query()->get();
+            $catalogo ??= Barrera::query()->where('activa', true)->orderBy('orden')->get();
 
             $paciente->barrerasDetectadas()->create([
                 'mensaje_asistente_id' => $mensaje->id,
@@ -84,17 +84,31 @@ class RegistroDeteccionesAsistente
     }
 
     /**
-     * Barrera del catálogo cuyo texto (en castellano) o slug coincide con la subbarrera, normalizados.
+     * Barrera del catálogo que corresponde a la subbarrera del asistente: por su código ("1.6 Olvido…"), o por
+     * su nombre clínico (entero o una de sus partes: "Olvido simple / Despiste puntual"), texto o slug, normalizados.
      *
      * @param  Collection<int, Barrera>  $catalogo
      */
     private function barreraDelCatalogo(string $subbarrera, Collection $catalogo): ?Barrera
     {
+        if (preg_match('/^\s*(\d\.\d)(?!\d)/', $subbarrera, $codigo) === 1) {
+            $porCodigo = $catalogo->firstWhere('codigo', $codigo[1]);
+
+            if ($porCodigo !== null) {
+                return $porCodigo;
+            }
+        }
+
         $buscada = AsistentePaciente::normalizar($subbarrera);
 
-        return $catalogo->first(fn (Barrera $b): bool => in_array($buscada, [
-            AsistentePaciente::normalizar((string) $b->getTranslation('texto', 'es', false)),
-            AsistentePaciente::normalizar(str_replace(['-', '_'], ' ', $b->slug)),
-        ], true));
+        return $catalogo->first(fn (Barrera $b): bool => collect([
+            $b->nombre,
+            ...explode('/', (string) $b->nombre),
+            $b->getTranslation('texto', 'es', false),
+            str_replace(['-', '_'], ' ', $b->slug),
+        ])
+            ->map(fn (?string $nombre): string => AsistentePaciente::normalizar((string) $nombre))
+            ->filter()
+            ->contains($buscada));
     }
 }

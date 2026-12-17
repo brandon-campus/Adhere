@@ -42,6 +42,9 @@ class PlanTratamientos
 
             $tratamiento = $paciente->tratamientos()->create([
                 'farmaco_id' => $farmacoId,
+                'concentracion' => $datos['concentracion'] ?? null,
+                'forma_farmaceutica' => $datos['forma_farmaceutica'] ?? null,
+                'nombre_comercial' => $datos['nombre_comercial'] ?? null,
                 // Por momentos, la cantidad del tratamiento es solo de referencia (la mayor); cada toma lleva la suya.
                 // A demanda, cada toma registrada es de una unidad salvo que llegue otra cantidad.
                 'cantidad' => ! self::aDemanda($datos) && Momentos::tieneDosis($datos['momentos'] ?? null)

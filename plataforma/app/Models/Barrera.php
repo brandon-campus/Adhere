@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DimensionOms;
+use App\Enums\MenuBarrera;
 use Database\Factories\BarreraFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Spatie\Translatable\HasTranslations;
 /**
  * Motivo por el que no se toma la medicación, agrupado por dimensión OMS.
  */
-#[Fillable(['slug', 'dimension_oms', 'texto', 'recomendacion', 'sugerencia_medico', 'en_vista_simple', 'orden', 'activa'])]
+#[Fillable(['slug', 'codigo', 'nombre', 'dimension_oms', 'texto', 'recomendacion', 'sugerencia_medico', 'menu', 'orden', 'activa'])]
 class Barrera extends Model
 {
     /** @use HasFactory<BarreraFactory> */
@@ -35,9 +36,17 @@ class Barrera extends Model
     {
         return [
             'dimension_oms' => DimensionOms::class,
-            'en_vista_simple' => 'boolean',
+            'menu' => MenuBarrera::class,
             'activa' => 'boolean',
         ];
+    }
+
+    /**
+     * Nombre para el profesional: el clínico o, si no tiene, el texto que ve el paciente.
+     */
+    public function nombreClinico(): string
+    {
+        return filled($this->nombre) ? $this->nombre : (string) $this->texto;
     }
 
     /**

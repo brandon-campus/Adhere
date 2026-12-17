@@ -44,6 +44,9 @@ class TratamientoIndicadoController extends Controller
             'enfermedadesPaciente' => $paciente->enfermedades()->pluck('enfermedades.id'),
             'iniciales' => $indicado->propuesta($paciente)->map(fn ($t): array => [
                 'farmaco_id' => $t->farmaco_id,
+                'concentracion' => $t->concentracionVigente(),
+                'forma_farmaceutica' => $t->forma_farmaceutica?->value,
+                'nombre_comercial' => $t->nombre_comercial,
                 'cantidad' => (float) $t->cantidad,
                 'unidad' => $t->unidad,
                 ...($t->pauta_propuesta ?? []),

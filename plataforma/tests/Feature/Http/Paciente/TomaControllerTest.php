@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EstadoToma;
+use App\Enums\MenuBarrera;
 use App\Enums\Vista;
 use App\Models\Barrera;
 use App\Models\Paciente;
@@ -100,61 +101,70 @@ it('hides other patients doses', function (string $metodo, string $ruta) {
     'save barriers' => ['post', 'paciente.tomas.barreras.store'],
 ]);
 
-it('shows every barrier in the full view', function () {
-    $toma = Toma::factory()->create(['programada_para' => now()]);
-    $barreras = Barrera::factory()->count(8)->create();
-
-    comoPaciente($toma->tratamiento->paciente)->get(route('paciente.tomas.barreras', $toma))
-        ->assertOk()
-        ->assertSee($barreras->last()->texto)
-        ->assertSee(__('Otro motivo'));
-});
-
-it('shows at most six large options and no free text in the simple view', function () {
-    $paciente = Paciente::factory()->create(['vista' => Vista::Simple]);
+it('offers the same reasons in both views, with the secondary ones under "other reason"', function (Vista $vista) {
+    $paciente = Paciente::factory()->create(['vista' => $vista]);
     $toma = Toma::factory()->for(Tratamiento::factory()->for($paciente))->create(['programada_para' => now()]);
-    $simples = Barrera::factory()->count(7)->sequence(fn ($s) => ['orden' => $s->index])->create(['en_vista_simple' => true]);
-    $soloCompleta = Barrera::factory()->create(['en_vista_simple' => false]);
+    $secundaria = Barrera::factory()->create(['menu' => MenuBarrera::Otro, 'orden' => 1]);
+    $principal = Barrera::factory()->create(['orden' => 2]);
+    $soloClasificacion = Barrera::factory()->create(['menu' => null]);
+    $inactiva = Barrera::factory()->create(['activa' => false]);
 
     comoPaciente($paciente)->get(route('paciente.tomas.barreras', $toma))
         ->assertOk()
-        ->assertSee($simples[5]->texto)
-        ->assertDontSee($simples[6]->texto)
-        ->assertDontSee($soloCompleta->texto)
-        ->assertDontSee(__('Otro motivo'));
-});
+        ->assertSeeInOrder([$principal->texto, __('Otro motivo'), $secundaria->texto, __('Otra cosa distinta'), __('Cuéntaselo al asistente')])
+        ->assertDontSee($soloClasificacion->texto)
+        ->assertDontSee($inactiva->texto);
+})->with([Vista::cases()]);
 
-it('records the barriers and an encrypted free-text reason when the dose was not taken', function () {
+it('records the chosen reason when the dose was not taken', function () {
     $toma = Toma::factory()->create(['programada_para' => now()]);
-    [$olvido, $receta] = Barrera::factory()->count(2)->create();
+    $olvido = Barrera::factory()->create();
 
     comoPaciente($toma->tratamiento->paciente)
-        ->post(route('paciente.tomas.barreras.store', $toma), ['barreras' => [$olvido->id, $receta->id], 'otro' => 'Estaba de viaje'])
+        ->post(route('paciente.tomas.barreras.store', $toma), ['motivo' => $olvido->id])
         ->assertRedirect(route('paciente.tomas.barreras.resultado', $toma));
 
     expect($toma->fresh()->estado)->toBe(EstadoToma::NoTomada)
-        ->and($toma->reportesBarrera()->whereNotNull('barrera_id')->pluck('barrera_id')->sort()->values()->all())->toBe([$olvido->id, $receta->id])
-        ->and($toma->reportesBarrera()->whereNull('barrera_id')->first()->texto_libre)->toBe('Estaba de viaje')
-        ->and(DB::table('toma_barrera')->whereNull('barrera_id')->value('texto_libre'))->not->toBe('Estaba de viaje');
+        ->and($toma->reportesBarrera()->sole()->barrera_id)->toBe($olvido->id);
 });
 
-it('requires at least one reason', function () {
+it('records something else without a catalogue barrier', function () {
     $toma = Toma::factory()->create(['programada_para' => now()]);
 
     comoPaciente($toma->tratamiento->paciente)
-        ->post(route('paciente.tomas.barreras.store', $toma), [])
-        ->assertSessionHasErrors('barreras');
+        ->post(route('paciente.tomas.barreras.store', $toma), ['motivo' => 'otra'])
+        ->assertRedirect(route('paciente.tomas.barreras.resultado', $toma));
 
-    expect(TomaBarrera::count())->toBe(0);
+    expect($toma->fresh()->estado)->toBe(EstadoToma::NoTomada)
+        ->and($toma->reportesBarrera()->sole()->barrera_id)->toBeNull();
 });
 
-it('shows the recommendation for each reported barrier', function () {
+it('rejects a missing reason or one that is not offered', function (Closure $motivo) {
+    $toma = Toma::factory()->create(['programada_para' => now()]);
+
+    comoPaciente($toma->tratamiento->paciente)
+        ->post(route('paciente.tomas.barreras.store', $toma), ['motivo' => $motivo()])
+        ->assertSessionHasErrors('motivo');
+
+    expect(TomaBarrera::count())->toBe(0)
+        ->and($toma->fresh()->estado)->toBe(EstadoToma::Pendiente);
+})->with([
+    'missing' => [fn () => null],
+    'several' => [fn () => Barrera::factory()->count(2)->create()->modelKeys()],
+    'inactive' => [fn () => Barrera::factory()->create(['activa' => false])->id],
+    'classification only' => [fn () => Barrera::factory()->create(['menu' => null])->id],
+]);
+
+it('thanks the patient, shows the recommendation and offers the assistant', function () {
     $toma = Toma::factory()->noTomada()->create();
     $barrera = Barrera::factory()->create(['recomendacion' => ['es' => 'Pon una alarma junto al desayuno.']]);
     TomaBarrera::factory()->for($toma)->for($barrera)->create();
 
     comoPaciente($toma->tratamiento->paciente)->get(route('paciente.tomas.barreras.resultado', $toma))
         ->assertOk()
+        ->assertSee('Gracias por contárnoslo.')
         ->assertSee('Pon una alarma junto al desayuno.')
-        ->assertSee(__('Qué hacer si olvidé una dosis'));
+        ->assertSee(__('Qué hacer si olvidé una dosis'))
+        ->assertSee(route('paciente.asistente'), false)
+        ->assertDontSee('Tu profesional sanitario podrá ver');
 });

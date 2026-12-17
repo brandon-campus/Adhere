@@ -57,7 +57,10 @@ class MedicamentoPacienteController extends Controller
             'iniciales' => [[
                 'tratamiento_id' => $tratamiento->id,
                 'farmaco_id' => $tratamiento->farmaco_id,
-                'nombre' => trim($tratamiento->farmaco->nombre_comercial.' '.$tratamiento->farmaco->concentracion),
+                'nombre' => $tratamiento->farmaco->nombre_comercial,
+                'concentracion' => $tratamiento->concentracionVigente(),
+                'forma_farmaceutica' => $tratamiento->forma_farmaceutica?->value,
+                'nombre_comercial' => $tratamiento->nombre_comercial,
                 'unidad' => $tratamiento->unidad,
                 'a_demanda' => $pauta->a_demanda,
                 'momentos' => $pauta->cantidadesPorMomento(),
@@ -72,6 +75,12 @@ class MedicamentoPacienteController extends Controller
     {
         abort_unless($tratamiento->activo, 404);
         $cambio = $edicion->modificar($tratamiento, $request->user(), $request->fila(), $request->ip());
+        $seguimiento = $request->validated('seguimiento_app');
+
+        if ($seguimiento !== null && (bool) $seguimiento !== $tratamiento->seguimiento_app) {
+            $edicion->cambiarSeguimiento($tratamiento, $request->user(), (bool) $seguimiento, $request->ip());
+            $cambio = true;
+        }
 
         return redirect()->route('clinico.pacientes.show', $paciente)->with('estado', $cambio
             ? __(':medicamento actualizado. El paciente verá los cambios en su app.', ['medicamento' => $tratamiento->farmaco->nombre_comercial])

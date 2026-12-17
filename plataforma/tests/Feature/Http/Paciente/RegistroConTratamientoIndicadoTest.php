@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FormaFarmaceutica;
 use App\Enums\TipoAlerta;
 use App\Models\Alerta;
 use App\Models\AvisoLegal;
@@ -20,7 +21,7 @@ beforeEach(function () {
     $this->enfermedad = Enfermedad::factory()->create();
 
     app(TratamientoIndicado::class)->guardar($this->paciente, [$this->enfermedad->id], [[
-        'farmaco_id' => $this->farmaco->id, 'unidad' => 'comprimido',
+        'farmaco_id' => $this->farmaco->id, 'concentracion' => '20 mg', 'forma_farmaceutica' => 'comprimido', 'nombre_comercial' => '[DEMO] Marca', 'unidad' => 'comprimido',
         'momentos' => ['manana' => 1, 'tarde' => 0, 'noche' => 0], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido',
     ]]);
 
@@ -71,6 +72,19 @@ it('does not alert the doctor when the patient accepts the indication and only c
     expect(Alerta::query()->count())->toBe(0)
         ->and($pauta->horas)->toBe(['08:15'])
         ->and($pauta->momentos)->toEqual(['manana' => ['cantidad' => 1, 'hora' => '08:15']]);
+});
+
+it('keeps the dose, form and brand set by the doctor even if the patient sends others', function () {
+    withSession($this->sesion)->get(route('paciente.registro.configuracion'))->assertSee('20 mg');
+
+    withSession($this->sesion)->post(route('paciente.registro.configuracion.store'), registroConfirmando([
+        indicadoConfirmado($this->farmaco, ['concentracion' => '80 mg', 'nombre_comercial' => 'Otra']),
+    ]))->assertRedirect();
+
+    expect($this->paciente->tratamientos()->sole())
+        ->concentracion->toBe('20 mg')
+        ->forma_farmaceutica->toBe(FormaFarmaceutica::Comprimido)
+        ->nombre_comercial->toBe('[DEMO] Marca');
 });
 
 it('alerts the doctor with the details of what the patient changed', function () {

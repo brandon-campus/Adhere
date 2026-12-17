@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Paciente;
 
 use App\Enums\EstadoToma;
 use App\Enums\OrigenToma;
-use App\Enums\Vista;
 use App\Exceptions\TomaDuplicadaException;
 use App\Exceptions\TomaNoRegistrableException;
 use App\Http\Controllers\Controller;
@@ -23,11 +22,6 @@ use Illuminate\View\View;
  */
 class TomaController extends Controller
 {
-    /**
-     * Número máximo de barreras en la vista sencilla.
-     */
-    public const MAX_BARRERAS_SIMPLE = 6;
-
     public function tomada(Request $request, Toma $toma, RegistroDeTomas $registro): RedirectResponse
     {
         $this->asegurarPropia($request, $toma);
@@ -91,16 +85,14 @@ class TomaController extends Controller
             return redirect()->route('paciente.inicio')->with('aviso', $e->getMessage());
         }
 
-        $sencilla = $request->user('paciente')->vista === Vista::Simple;
-
         return view('paciente.barreras.create', [
             'toma' => $toma->load('tratamiento.farmaco'),
-            'barreras' => Barrera::query()
+            'opciones' => Barrera::query()
                 ->where('activa', true)
-                ->when($sencilla, fn ($q) => $q->where('en_vista_simple', true)->limit(self::MAX_BARRERAS_SIMPLE))
+                ->whereNotNull('menu')
                 ->orderBy('orden')
-                ->get(),
-            'sencilla' => $sencilla,
+                ->get()
+                ->groupBy(fn (Barrera $barrera): string => $barrera->menu->value),
         ]);
     }
 
@@ -109,7 +101,7 @@ class TomaController extends Controller
         $this->asegurarPropia($request, $toma);
 
         try {
-            $registro->marcarNoTomada($toma, $request->user('paciente'), $request->validated('barreras') ?? [], $request->validated('otro'));
+            $registro->marcarNoTomada($toma, $request->user('paciente'), $request->barreraId());
         } catch (TomaNoRegistrableException $e) {
             return redirect()->route('paciente.inicio')->with('aviso', $e->getMessage());
         }

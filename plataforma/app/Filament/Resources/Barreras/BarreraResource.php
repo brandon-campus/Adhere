@@ -3,13 +3,13 @@
 namespace App\Filament\Resources\Barreras;
 
 use App\Enums\DimensionOms;
+use App\Enums\MenuBarrera;
 use App\Filament\Resources\Barreras\Pages\CreateBarrera;
 use App\Filament\Resources\Barreras\Pages\EditBarrera;
 use App\Filament\Resources\Barreras\Pages\ListBarreras;
 use App\Filament\Support\Traducible;
 use App\Models\Barrera;
 use BackedEnum;
-use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -19,7 +19,6 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -30,9 +29,6 @@ use UnitEnum;
 
 class BarreraResource extends Resource
 {
-    /** Máximo de barreras en la vista sencilla de la app (PRD §5.3). */
-    public const MAXIMO_VISTA_SIMPLE = 6;
-
     protected static ?string $model = Barrera::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedExclamationTriangle;
@@ -64,22 +60,19 @@ class BarreraResource extends Resource
                         ->alphaDash()
                         ->dehydrateStateUsing(fn (string $state): string => Str::slug($state))
                         ->unique(ignoreRecord: true),
-                    Toggle::make('en_vista_simple')
-                        ->label('Mostrar en la vista sencilla')
-                        ->helperText('Máximo '.self::MAXIMO_VISTA_SIMPLE.' barreras activas.')
-                        ->rules([
-                            fn (?Barrera $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
-                                $enUso = Barrera::query()
-                                    ->where('en_vista_simple', true)
-                                    ->where('activa', true)
-                                    ->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))
-                                    ->count();
-
-                                if ($value && $enUso >= self::MAXIMO_VISTA_SIMPLE) {
-                                    $fail('Ya hay '.self::MAXIMO_VISTA_SIMPLE.' barreras en la vista sencilla. Quita otra primero.');
-                                }
-                            },
-                        ]),
+                    TextInput::make('codigo')
+                        ->label('Código')
+                        ->helperText('Número de la subbarrera en el catálogo OMS de Adhere (p. ej. 1.6).')
+                        ->maxLength(20),
+                    TextInput::make('nombre')
+                        ->label('Nombre clínico')
+                        ->helperText('El que ve el profesional. Vacío: se usa el texto para el paciente.')
+                        ->maxLength(120),
+                    Select::make('menu')
+                        ->label('Dónde se ofrece al paciente')
+                        ->helperText('En «¿Por qué no la has tomado?». Vacío: solo clasifica lo que detecta el asistente.')
+                        ->options(self::menus())
+                        ->native(false),
                     Toggle::make('activa')
                         ->helperText('Las inactivas no se ofrecen al paciente; su historial se conserva.')
                         ->default(true),
@@ -105,6 +98,12 @@ class BarreraResource extends Resource
     {
         return $table
             ->columns([
+                TextColumn::make('codigo')
+                    ->label('Código'),
+                TextColumn::make('nombre')
+                    ->label('Nombre clínico')
+                    ->searchable()
+                    ->wrap(),
                 TextColumn::make('texto')
                     ->label('Texto para el paciente')
                     ->searchable(query: Traducible::busqueda('texto'))
@@ -121,10 +120,10 @@ class BarreraResource extends Resource
                         DimensionOms::Sistema => 'primary',
                         DimensionOms::Socioeconomica => 'danger',
                     }),
-                IconColumn::make('en_vista_simple')
-                    ->label('Vista sencilla')
-                    ->boolean()
-                    ->alignCenter(),
+                TextColumn::make('menu')
+                    ->label('Se ofrece en')
+                    ->formatStateUsing(fn (MenuBarrera $state): string => $state->etiqueta())
+                    ->placeholder('Solo clasificación'),
                 TextColumn::make('reportes_count')
                     ->label('Reportes')
                     ->counts('reportes')
@@ -138,7 +137,9 @@ class BarreraResource extends Resource
                 SelectFilter::make('dimension_oms')
                     ->label('Dimensión OMS')
                     ->options(self::dimensiones()),
-                TernaryFilter::make('en_vista_simple')->label('Vista sencilla'),
+                SelectFilter::make('menu')
+                    ->label('Se ofrece en')
+                    ->options(self::menus()),
                 TernaryFilter::make('activa'),
             ])
             ->recordActions([
@@ -152,6 +153,14 @@ class BarreraResource extends Resource
     public static function dimensiones(): array
     {
         return collect(DimensionOms::cases())->mapWithKeys(fn (DimensionOms $dimension): array => [$dimension->value => $dimension->etiqueta()])->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function menus(): array
+    {
+        return collect(MenuBarrera::cases())->mapWithKeys(fn (MenuBarrera $menu): array => [$menu->value => $menu->etiqueta()])->all();
     }
 
     public static function getPages(): array

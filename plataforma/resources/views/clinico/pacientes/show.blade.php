@@ -9,16 +9,22 @@
         $evolucionVista = collect($evolucion)->map(fn ($meses) => collect($meses)->map(fn ($m) => [
             'etiqueta' => $m['etiqueta'], 'porcentaje' => $m['porcentaje'], 'actual' => $m['actual'], 'color' => $m['actual'] ? $colorBarra($m['nivel']) : '#C3CEDD',
         ]));
-        $nombresMedicamentos = $medicamentos->mapWithKeys(fn ($m) => [$m['tratamiento']->id => trim($m['tratamiento']->farmaco->nombre_comercial.' '.$m['tratamiento']->farmaco->concentracion)]);
+        // Solo su profesional, y con el paciente ya registrado.
+        $editable = $paciente->estado === \App\Enums\EstadoPaciente::Activo && auth()->user()->can('update', $paciente);
+        $nombresMedicamentos = $medicamentos->mapWithKeys(fn ($m) => [$m['tratamiento']->id => $m['tratamiento']->nombreConDosis()]);
     @endphp
 
-    <div class="overflow-hidden rounded-[1.75rem] bg-white shadow-card">
+    <div class="flex items-start gap-4">
+    {{-- Fijo a la izquierda del informe al desplazarse --}}
+    <a href="{{ route('clinico.pacientes.index') }}" class="sticky top-8 flex w-16 shrink-0 flex-col items-center gap-1.5 text-center text-sm leading-tight font-semibold text-navy hover:underline">
+        <span class="flex size-12 items-center justify-center rounded-full bg-white shadow-card"><x-lucide-arrow-left class="size-5" aria-hidden="true" /></span>
+        {{ __('Volver al listado') }}
+    </a>
+
+    <div class="min-w-0 flex-1 overflow-hidden rounded-[1.75rem] bg-white shadow-card">
         {{-- Cabecera --}}
-        <div class="flex items-center justify-between border-b border-[#E3E9F1] px-9 py-6">
-            <a href="{{ route('clinico.pacientes.index') }}" class="flex items-center gap-3 text-lg font-semibold text-navy hover:underline">
-                <x-lucide-arrow-left class="size-5" aria-hidden="true" />{{ __('Volver al listado') }}
-            </a>
-            <div class="flex items-center gap-4">
+        <div class="border-b border-[#E3E9F1] px-9 py-6">
+            <div class="flex flex-row-reverse items-center justify-between gap-4">
                 @if ($paciente->estado === \App\Enums\EstadoPaciente::Activo)
                     @can('update', $paciente)
                         <form method="POST" action="{{ route('clinico.pacientes.pin.restablecer', $paciente) }}" x-data
@@ -31,13 +37,13 @@
                     @endcan
                 @endif
                 <div class="flex items-center gap-3" x-data="nombreLocal(@js($paciente->codigo))">
-                    <div class="text-right">
+                    <div>
                         <h1 class="font-mono text-xl font-bold text-[#0B1220]">{{ $paciente->codigo }}</h1>
                         <p class="text-sm text-muted">
                             {{ $paciente->enfermedades->map->nombre->join(', ') }}
                             <span x-show="visible && nombre && !editando" x-cloak x-text="'· ' + nombre"></span>
                         </p>
-                        <form x-show="visible && editando" x-cloak class="mt-1 flex justify-end gap-1" @submit.prevent="guardar()">
+                        <form x-show="visible && editando" x-cloak class="mt-1 flex gap-1" @submit.prevent="guardar()">
                             <label for="nombre-local" class="sr-only">{{ __('Nombre (solo en este navegador)') }}</label>
                             <input id="nombre-local" x-model="nombre" class="campo min-h-8 w-48 px-2 text-sm" placeholder="{{ __('Solo en este navegador') }}">
                             <button type="submit" class="rounded-lg border border-borde px-2 text-sm font-semibold text-navy">{{ __('OK') }}</button>
@@ -71,102 +77,6 @@
                         </a>
                     </div>
                 </div>
-            @elseif ($paciente->estado === \App\Enums\EstadoPaciente::Activo)
-                @can('update', $paciente)
-                    {{-- Tratamiento: tabla compacta con un medicamento por fila --}}
-                    <section aria-labelledby="t-tratamiento">
-                        <div class="flex flex-wrap items-end justify-between gap-4">
-                            <div>
-                                <h2 id="t-tratamiento" class="font-sans text-2xl font-bold tracking-tight text-texto uppercase">{{ __('Tratamiento') }}</h2>
-                                <p class="text-[#475569]">
-                                    @if ($ultimoCambioTratamiento)
-                                        {{ __('Última modificación: :fecha por :nombre', ['fecha' => $ultimoCambioTratamiento->created_at->format('j/n/Y H:i'), 'nombre' => $ultimoCambioTratamiento->usuario?->name ?? '—']) }}
-                                    @else
-                                        {{ __('Añade, cambia la pauta o suspende medicamentos. El historial de tomas se conserva.') }}
-                                    @endif
-                                </p>
-                            </div>
-                            <div class="flex flex-wrap gap-2">
-                                <a href="{{ route('clinico.pacientes.tratamiento-actual.edit', $paciente) }}" class="btn-secundario">
-                                    <x-lucide-pencil class="size-4" aria-hidden="true" />{{ __('Editar tratamiento') }}
-                                </a>
-                                <a href="{{ route('clinico.pacientes.medicamentos.create', $paciente) }}" class="btn-primario">
-                                    <x-lucide-plus class="size-5" aria-hidden="true" />{{ __('Añadir medicamento') }}
-                                </a>
-                            </div>
-                        </div>
-
-                        @if ($medicamentos->isEmpty())
-                            <p class="mt-4 rounded-xl bg-[#F0F4F9] px-6 py-5 text-[#475569]">{{ __('Sin medicamentos en curso.') }}</p>
-                        @else
-                            <div class="mt-4 overflow-x-auto rounded-2xl border border-borde">
-                                <table class="w-full">
-                                    <thead class="bg-[#F0F4F9] text-left text-sm text-[#475569]">
-                                        <tr>
-                                            <th scope="col" class="px-5 py-3 font-semibold">{{ __('Medicamento') }}</th>
-                                            <th scope="col" class="px-5 py-3 font-semibold">{{ __('Pauta') }}</th>
-                                            <th scope="col" class="px-5 py-3 font-semibold">{{ __('Cantidad') }}</th>
-                                            <th scope="col" class="px-5 py-3 font-semibold">{{ __('Seguimiento en la app') }}</th>
-                                            <th scope="col" class="px-5 py-3 font-semibold"><span class="sr-only">{{ __('Acciones') }}</span></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($medicamentos as $m)
-                                            @php
-                                                $t = $m['tratamiento'];
-                                                $pautaVigente = $t->pautaVigente;
-                                                $nombre = $nombresMedicamentos[$t->id];
-                                            @endphp
-                                            <tr class="border-t border-[#EDF2F7] {{ $t->seguimiento_app ? '' : 'text-muted' }}">
-                                                <th scope="row" class="px-5 py-3 text-left font-bold {{ $t->seguimiento_app ? 'text-texto' : '' }}">{{ $nombre }}</th>
-                                                <td class="px-5 py-3 font-mono tnum">{{ $m['pauta'] }}</td>
-                                                <td class="px-5 py-3 tnum">
-                                                    @if ($pautaVigente?->a_demanda)
-                                                        {{ __(':dosis por toma', ['dosis' => $t->dosis()]) }}
-                                                    @elseif ($pautaVigente)
-                                                        {{ __(':dosis al día', ['dosis' => $t->dosis($pautaVigente->unidadesPorDia())]) }}
-                                                    @else
-                                                        —
-                                                    @endif
-                                                </td>
-                                                <td class="px-5 py-3">
-                                                    <form method="POST" action="{{ route('clinico.pacientes.medicamentos.seguimiento', [$paciente, $t]) }}">
-                                                        @csrf
-                                                        @method('PATCH')
-                                                        <input type="hidden" name="seguimiento_app" value="{{ $t->seguimiento_app ? 0 : 1 }}">
-                                                        <button type="submit" role="switch" aria-checked="{{ $t->seguimiento_app ? 'true' : 'false' }}"
-                                                                aria-label="{{ __('Seguimiento en la app de :medicamento', ['medicamento' => $nombre]) }}"
-                                                                class="inline-flex min-h-11 items-center gap-2 font-semibold">
-                                                            <span class="relative inline-flex h-6 w-11 shrink-0 rounded-full transition {{ $t->seguimiento_app ? 'bg-navy' : 'bg-[#CBD5E1]' }}" aria-hidden="true">
-                                                                <span class="absolute top-0.5 size-5 rounded-full bg-white shadow transition {{ $t->seguimiento_app ? 'left-5.5' : 'left-0.5' }}"></span>
-                                                            </span>
-                                                            {{ $t->seguimiento_app ? __('Activo') : __('Desactivado') }}
-                                                        </button>
-                                                    </form>
-                                                </td>
-                                                <td class="px-5 py-3">
-                                                    <div class="flex justify-end gap-2">
-                                                        <a href="{{ route('clinico.pacientes.medicamentos.edit', [$paciente, $t]) }}" class="btn-secundario min-h-10 text-sm">
-                                                            <x-lucide-pencil class="size-4" aria-hidden="true" />{{ __('Modificar') }}
-                                                        </a>
-                                                        <form method="POST" action="{{ route('clinico.pacientes.medicamentos.destroy', [$paciente, $t]) }}" x-data
-                                                              @submit="if (! confirm(@js(__('¿Eliminar :medicamento del tratamiento? Se conserva su historial y dejan de generarse sus tomas.', ['medicamento' => $nombre])))) $event.preventDefault()">
-                                                            @csrf
-                                                            @method('DELETE')
-                                                            <button type="submit" class="btn-secundario min-h-10 text-sm text-critico">
-                                                                <x-lucide-trash-2 class="size-4" aria-hidden="true" />{{ __('Eliminar') }}
-                                                            </button>
-                                                        </form>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        @endif
-                    </section>
-                @endcan
             @endif
 
             @if ($cambiosRegistro)
@@ -269,20 +179,21 @@
                     </div>
                 </section>
 
-                {{-- Detalle de medicación: una sola tabla con las barreras del asistente (solo la clasificación, nunca los mensajes) --}}
+                {{-- Detalle de medicación: una sola tabla con la pauta, las barreras que marca el paciente y las que detecta el asistente
+                     (solo la clasificación). Su profesional edita o elimina cada medicamento desde la fila. --}}
                 <section id="informe-asistente" aria-labelledby="t-detalle" class="scroll-mt-8">
                     <div class="flex flex-wrap items-end justify-between gap-4">
-                        <h2 id="t-detalle" class="font-sans text-2xl font-bold tracking-tight text-texto uppercase">{{ __('Detalle de medicación') }}</h2>
-                        <nav aria-label="{{ __('Periodo de las barreras detectadas') }}" class="flex rounded-full border border-borde bg-[#F5F8FB] p-1">
-                            @foreach ($periodos as $dias)
-                                @php $activo = $dias === $informe['dias']; @endphp
-                                <a href="{{ route('clinico.pacientes.show', ['paciente' => $paciente, 'periodo' => $dias]) }}#informe-asistente"
-                                   @if ($activo) aria-current="true" @endif
-                                   class="rounded-full px-4 py-2 text-sm font-semibold {{ $activo ? 'bg-[#163A63] text-white' : 'text-navy hover:bg-white' }}">
-                                    {{ __(':dias días', ['dias' => $dias]) }}
-                                </a>
-                            @endforeach
-                        </nav>
+                        <div>
+                            <h2 id="t-detalle" class="font-sans text-2xl font-bold tracking-tight text-texto uppercase">{{ __('Detalle de medicación') }}</h2>
+                            @if ($ultimoCambioTratamiento)
+                                <p class="text-[#475569]">{{ __('Última modificación: :fecha por :nombre', ['fecha' => $ultimoCambioTratamiento->created_at->format('j/n/Y H:i'), 'nombre' => $ultimoCambioTratamiento->usuario?->name ?? '—']) }}</p>
+                            @endif
+                        </div>
+                        @if ($editable)
+                            <a href="{{ route('clinico.pacientes.medicamentos.create', $paciente) }}" class="btn-primario">
+                                <x-lucide-plus class="size-5" aria-hidden="true" />{{ __('Añadir medicamento') }}
+                            </a>
+                        @endif
                     </div>
                     <div class="mt-6 overflow-x-auto rounded-2xl border border-borde">
                         <table class="w-full text-[17px]">
@@ -293,7 +204,10 @@
                                     <th scope="col" class="px-6 py-5 font-bold">{{ __('Fecha de inicio') }}</th>
                                     <th scope="col" class="px-6 py-5 font-bold">{{ __('Fase') }}</th>
                                     <th scope="col" class="px-6 py-5 font-bold">{{ __('Adherencia') }} <span class="block text-sm font-semibold capitalize opacity-80">{{ $mes }}</span></th>
-                                    <th scope="col" class="px-6 py-5 font-bold">{{ __('Barrera detectada') }} <span class="block text-sm font-semibold opacity-80">{{ __('Últimos :dias días', ['dias' => $informe['dias']]) }}</span></th>
+                                    <th scope="col" class="px-6 py-5 font-bold">{{ __('Barrera detectada') }}</th>
+                                    @if ($editable)
+                                        <th scope="col" class="px-6 py-5 font-bold"><span class="sr-only">{{ __('Acciones') }}</span></th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -302,14 +216,24 @@
                                     <tr class="border-t border-[#EDF2F7] align-top">
                                         @if ($m)
                                             @php $t = $m['tratamiento']; @endphp
-                                            <th scope="row" class="px-6 py-5 text-left font-bold text-texto">{{ $nombresMedicamentos[$t->id] }}</th>
+                                            <th scope="row" class="px-6 py-5 text-left font-bold text-texto">
+                                                {{ $nombresMedicamentos[$t->id] }}
+                                                @if ($t->formaYMarca() !== '')
+                                                    <span class="block text-sm font-normal text-muted">{{ $t->formaYMarca() }}</span>
+                                                @endif
+                                                @unless ($t->seguimiento_app)
+                                                    <span class="mt-1 inline-block rounded-full bg-[#EDF2F7] px-2.5 py-0.5 text-sm font-semibold text-[#475569]">{{ __('Desactivado en la app') }}</span>
+                                                @endunless
+                                            </th>
                                             <td class="px-6 py-5">
                                                 @if ($m['a_demanda'])
                                                     <span class="font-semibold">{{ __('A demanda') }}</span>
                                                     <span class="mt-1 block text-sm text-muted tnum">{{ trans_choice('Usado :count vez|Usado :count veces', $m['usos']) }}</span>
                                                 @else
                                                     <span class="font-mono tnum" title="{{ __('Mañana - tarde - noche') }}">{{ $m['pauta'] }}</span>
-                                                    <span class="mt-1 block text-sm text-muted tnum">{{ __('Tomas extra: :count', ['count' => $m['extras']]) }}</span>
+                                                    @if ($t->pautaVigente)
+                                                        <span class="mt-1 block text-sm text-muted tnum">{{ __(':dosis al día', ['dosis' => $t->dosis($t->pautaVigente->unidadesPorDia())]) }}</span>
+                                                    @endif
                                                 @endif
                                             </td>
                                             <td class="px-6 py-5 tnum {{ $m['iniciacion'] ? 'bg-[#DCF2C4]' : '' }}">{{ $m['inicio']->format('j/n/Y') }}</td>
@@ -342,59 +266,65 @@
                                             @else
                                                 <ul class="space-y-1">
                                                     @foreach ($fila['barreras'] as $b)
-                                                        <li title="{{ $b['dimension'] }}">{{ $b['subbarrera'] }} <span class="tnum text-muted">(x{{ $b['veces'] }})</span></li>
+                                                        <li title="{{ $b['dimension']?->etiqueta() ?? __('Sin clasificar') }}">{{ $b['nombre'] }} <span class="tnum text-muted">(x{{ $b['veces'] }})</span></li>
                                                     @endforeach
                                                 </ul>
                                             @endif
                                         </td>
+                                        @if ($editable)
+                                            <td class="px-6 py-5">
+                                                @if ($m)
+                                                    <div class="flex justify-end gap-2">
+                                                        <a href="{{ route('clinico.pacientes.medicamentos.edit', [$paciente, $t]) }}" class="btn-secundario min-h-10 text-sm" aria-label="{{ __('Editar :medicamento', ['medicamento' => $nombresMedicamentos[$t->id]]) }}">
+                                                            <x-lucide-pencil class="size-4" aria-hidden="true" />{{ __('Editar') }}
+                                                        </a>
+                                                        <form method="POST" action="{{ route('clinico.pacientes.medicamentos.destroy', [$paciente, $t]) }}" x-data
+                                                              @submit="if (! confirm(@js(__('¿Eliminar :medicamento del tratamiento? Se conserva su historial y dejan de generarse sus tomas.', ['medicamento' => $nombresMedicamentos[$t->id]])))) $event.preventDefault()">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="btn-secundario min-h-10 px-3 text-critico" aria-label="{{ __('Eliminar :medicamento', ['medicamento' => $nombresMedicamentos[$t->id]]) }}" title="{{ __('Eliminar') }}">
+                                                                <x-lucide-trash-2 class="size-4" aria-hidden="true" />
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                @endif
+                                            </td>
+                                        @endif
                                     </tr>
                                 @empty
-                                    <tr><td colspan="6" class="px-6 py-5 text-muted">{{ __('El paciente no tiene medicamentos activos.') }}</td></tr>
+                                    <tr><td colspan="{{ $editable ? 7 : 6 }}" class="px-6 py-5 text-muted">{{ __('El paciente no tiene medicamentos activos.') }}</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
-                    <p class="mt-3 text-sm text-muted">{{ __('Pauta: unidades de mañana - tarde - noche (1-0-1). Adherencia: este mes; pulsa el porcentaje para ver su evolución.') }}</p>
-                    <p class="mt-1 text-sm text-muted">{{ __('Barrera detectada: clasificación automática de lo que el paciente comenta al asistente, con el número de veces. No incluye sus mensajes.') }}</p>
-                    <p class="mt-1 text-sm text-muted">{{ __('Tomas extra y usos a demanda: últimos :dias días. No cuentan para la adherencia.', ['dias' => $periodoAdherencia]) }}</p>
 
-                    @php
-                        // Una sola lista: intervenciones del asistente (Adhere) y del equipo, de la más reciente a la más antigua.
-                        $todasIntervenciones = $informe['intervenciones']->map(fn ($i) => ['intervencion' => $i, 'autor' => 'Adhere'])
-                            ->concat($intervenciones->map(fn ($i) => ['intervencion' => $i, 'autor' => $i->autor?->name ?? '—']))
-                            ->sortByDesc(fn ($fila) => $fila['intervencion']->fecha->format('Y-m-d').'-'.str_pad((string) $fila['intervencion']->id, 10, '0', STR_PAD_LEFT))
-                            ->values();
-                    @endphp
+                    {{-- Sobreuso: otra toma de un momento ya tomado. Solo si hay alguna --}}
+                    @php $conExtras = $medicamentos->filter(fn ($m) => $m['extras'] > 0); @endphp
+                    @if ($conExtras->isNotEmpty())
+                        <p class="mt-4 flex items-start gap-2 rounded-xl bg-[#FFF8EB] px-5 py-3 text-[17px] text-[#92400E]">
+                            <x-lucide-triangle-alert class="mt-1 size-5 shrink-0" aria-hidden="true" />
+                            <span><strong>{{ __('Sobreuso/dosis extra:') }}</strong> {{ $conExtras->map(fn ($m) => $nombresMedicamentos[$m['tratamiento']->id].' ('.trans_choice(':count dosis|:count dosis', $m['extras']).')')->join(', ') }}</span>
+                        </p>
+                    @endif
+
                     <div class="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-2">
-                        {{-- Intervenciones realizadas: las de Adhere y las del equipo --}}
+                        {{-- Intervenciones realizadas: solo lo que Adhere (el asistente) trabajó con el paciente --}}
                         <div>
                             <h3 class="font-sans text-xl font-bold text-texto uppercase">{{ __('Intervenciones realizadas') }}</h3>
                             <div class="mt-4 rounded-2xl bg-[#F0F4F9] px-7 py-6">
-                                @if ($todasIntervenciones->isEmpty())
+                                @if ($informe['intervenciones']->isEmpty())
                                     <p class="text-muted">{{ __('Todavía no hay intervenciones registradas.') }}</p>
                                 @else
                                     <ul class="list-disc space-y-3 pl-5 text-[17px]">
-                                        @foreach ($todasIntervenciones as $fila)
-                                            @php $i = $fila['intervencion']; @endphp
+                                        @foreach ($informe['intervenciones'] as $i)
                                             <li>
                                                 {{ $i->texto }}
-                                                <span class="text-sm text-muted tnum">· {{ $i->fecha->format('j/n/Y') }} · {{ $fila['autor'] }}@if ($i->tratamiento) · {{ $i->tratamiento->farmaco->nombre_comercial }}@endif</span>
+                                                <span class="text-sm text-muted tnum">· {{ $i->fecha->format('j/n/Y') }}@if ($i->tratamiento) · {{ $i->tratamiento->farmaco->nombre_comercial }}@endif</span>
                                             </li>
                                         @endforeach
                                     </ul>
                                 @endif
-                                <form method="POST" action="{{ route('clinico.pacientes.intervenciones.store', $paciente) }}" class="mt-5 flex flex-wrap gap-2 border-t border-borde pt-5">
-                                    @csrf
-                                    <label for="int-fecha" class="sr-only">{{ __('Fecha') }}</label>
-                                    <input id="int-fecha" name="fecha" type="date" class="campo min-h-10 w-40 text-sm" value="{{ old('fecha', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required>
-                                    <label for="int-texto" class="sr-only">{{ __('Intervención') }}</label>
-                                    <input id="int-texto" name="texto" class="campo min-h-10 min-w-56 flex-1 text-sm" value="{{ old('texto') }}" placeholder="{{ __('Ej.: llamada para revisar horarios') }}" maxlength="1000" required>
-                                    <button type="submit" class="btn-primario min-h-10 px-5 text-sm">{{ __('Añadir') }}</button>
-                                    @error('texto') <p class="campo-error w-full" role="alert">{{ $message }}</p> @enderror
-                                    @error('fecha') <p class="campo-error w-full" role="alert">{{ $message }}</p> @enderror
-                                </form>
                             </div>
-                            <p class="mt-2 text-sm text-muted">{{ __('Las de Adhere son las del asistente en los últimos :dias días.', ['dias' => $informe['dias']]) }}</p>
                         </div>
 
                         {{-- Sugerencias para el facultativo: las del asistente (todas sus detecciones) y las del catálogo de barreras --}}
@@ -417,7 +347,6 @@
                                     </ul>
                                 @endif
                             </div>
-                            <p class="mt-2 text-sm text-muted">{{ __('Del asistente, cuando la misma barrera se detecta :veces o más veces en :dias días; del catálogo, según la barrera más frecuente que el paciente marca al no tomar una dosis (últimos 90 días).', ['veces' => $informe['sugerencia_min_veces'], 'dias' => $informe['sugerencia_dias']]) }}</p>
                         </div>
                     </div>
                 </section>
@@ -431,7 +360,7 @@
                     <ul class="mt-6 space-y-4 rounded-2xl border border-borde px-8 py-6">
                         @foreach ($dimensiones as $fila)
                             <li>
-                                <div class="flex justify-between"><span class="{{ $fila['total'] ? 'font-medium' : 'text-muted' }}">{{ $fila['dimension']->etiqueta() }}</span><span class="font-bold tnum">{{ $fila['total'] }}</span></div>
+                                <div class="flex justify-between"><span class="{{ $fila['total'] ? 'font-medium' : 'text-muted' }}">{{ $fila['dimension']?->etiqueta() ?? __('Sin clasificar') }}</span><span class="font-bold tnum">{{ $fila['total'] }}</span></div>
                                 <div class="mt-1.5 h-2 rounded-full bg-[#EDF2F7]"><div class="h-2 rounded-full bg-navy" style="width: {{ $fila['total'] / $maximo * 100 }}%"></div></div>
                             </li>
                         @endforeach
@@ -463,5 +392,6 @@
                 </div>
             </section>
         </div>
+    </div>
     </div>
 </x-layouts.clinico>

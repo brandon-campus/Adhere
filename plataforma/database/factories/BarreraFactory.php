@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\DimensionOms;
+use App\Enums\MenuBarrera;
 use App\Models\Barrera;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -24,7 +25,7 @@ class BarreraFactory extends Factory
             'texto' => ['es' => '[DEMO] '.fake()->sentence(4)],
             'recomendacion' => ['es' => '[DEMO] '.fake()->sentence()],
             'sugerencia_medico' => ['es' => '[DEMO] '.fake()->sentence()],
-            'en_vista_simple' => false,
+            'menu' => MenuBarrera::Principal,
             'orden' => 0,
             'activa' => true,
         ];

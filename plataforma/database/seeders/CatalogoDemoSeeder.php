@@ -2,15 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Enums\DimensionOms;
 use App\Models\AvisoLegal;
-use App\Models\Barrera;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
 use Illuminate\Database\Seeder;
 
 /**
- * Catálogos base: enfermedades, barreras, fármacos sin información validada todavía y aviso legal.
+ * Catálogos base: enfermedades, fármacos sin información validada todavía y aviso legal.
  * Los textos marcados [DEMO] están pendientes de Adhere (PRD §0.3). La información clínica ya
  * validada (contenidos de "Mi enfermedad" y fichas de fármacos) está en InformacionClinicaSeeder.
  */
@@ -19,7 +17,6 @@ class CatalogoDemoSeeder extends Seeder
     public function run(): void
     {
         $this->enfermedades();
-        $this->barreras();
         $this->farmacos();
         $this->avisoLegal();
     }
@@ -36,34 +33,6 @@ class CatalogoDemoSeeder extends Seeder
                 'nombre' => ['es' => $es, 'ca' => $ca, 'en' => $en],
                 'activa' => $activa,
                 'orden' => $orden,
-            ]);
-        }
-    }
-
-    private function barreras(): void
-    {
-        $demo = fn (string $texto): array => ['es' => "[DEMO] {$texto}"];
-
-        foreach ([
-            ['olvido', DimensionOms::Paciente, 'Me olvidé', true, 'Revisar con el paciente los horarios de las alarmas y asociar la toma a una rutina diaria.'],
-            ['no-necesito', DimensionOms::Paciente, 'No creo que la necesite', false, 'Reforzar la información sobre el objetivo del tratamiento crónico.'],
-            ['efectos', DimensionOms::Tratamiento, 'Me sienta mal o tengo efectos secundarios', true, 'Valorar los efectos adversos referidos y la posibilidad de ajustar el tratamiento.'],
-            ['tragar', DimensionOms::Tratamiento, 'Me cuesta tragarla', false, 'Valorar formas farmacéuticas alternativas.'],
-            ['sabor', DimensionOms::Tratamiento, 'No me gusta el sabor', false, 'Valorar formas farmacéuticas alternativas.'],
-            ['me-encuentro-bien', DimensionOms::Enfermedad, 'Me encuentro bien, no noto síntomas', true, 'Explicar que la ausencia de síntomas no indica que el tratamiento deba suspenderse.'],
-            ['sin-receta', DimensionOms::Sistema, 'No tenía receta', false, 'Revisar la vigencia de la receta electrónica.'],
-            ['dudas', DimensionOms::Sistema, 'Tengo dudas y no pude consultar', true, 'Programar una consulta para resolver las dudas sobre el tratamiento.'],
-            ['se-acabo', DimensionOms::Socioeconomica, 'Se me acabó y no pude comprarla', true, 'Revisar la dispensación y valorar derivación a trabajo social.'],
-            ['fuera-casa', DimensionOms::Socioeconomica, 'No estaba en casa', true, 'Recomendar llevar una dosis de reserva fuera de casa.'],
-        ] as $orden => [$slug, $dimension, $texto, $simple, $sugerencia]) {
-            Barrera::query()->updateOrCreate(['slug' => $slug], [
-                'dimension_oms' => $dimension,
-                'texto' => ['es' => $texto],
-                'recomendacion' => $demo('Recomendación pendiente de validar por Adhere.'),
-                'sugerencia_medico' => $demo($sugerencia),
-                'en_vista_simple' => $simple,
-                'orden' => $orden,
-                'activa' => true,
             ]);
         }
     }

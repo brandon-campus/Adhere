@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FormaFarmaceutica;
 use App\Models\Centro;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
@@ -21,6 +22,7 @@ function medicamentoIndicado(Farmaco $farmaco, array $cambios = []): array
 {
     return [
         'farmaco_id' => $farmaco->id,
+        'concentracion' => '20 mg',
         'unidad' => 'comprimido',
         'momentos' => ['manana' => 1, 'tarde' => 0, 'noche' => 1],
         'dias' => [1, 2, 3, 4, 5, 6, 7],
@@ -97,10 +99,38 @@ it('shows the saved indication when editing it again', function () {
         ->assertOk()
         ->assertSee(__('Unidades en cada momento del día (0, 0,5, 1, 2…). La hora la elige el paciente.'))
         ->assertViewHas('iniciales', fn ($iniciales) => $iniciales->sole()['momentos'] == ['manana' => 1, 'tarde' => 0, 'noche' => 1])
-        ->assertSee(__('Guardar tratamiento'));
+        ->assertSee(__('Revisar y guardar'));
 
     actingAs($this->medico)->get(route('clinico.pacientes.index'))->assertSee(__('Editar tratamiento indicado'));
 });
+
+it('saves the dose, form and brand of each medication and shows them in the record', function () {
+    $farmaco = Farmaco::factory()->create(['nombre_comercial' => '[DEMO] Indicado', 'concentracion' => null]);
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
+        'tratamientos' => [medicamentoIndicado($farmaco, ['concentracion' => '5 mg', 'forma_farmaceutica' => 'capsula', 'nombre_comercial' => '[DEMO] Marca'])],
+    ])->assertSessionHasNoErrors();
+
+    expect($this->paciente->tratamientos()->sole())
+        ->concentracion->toBe('5 mg')
+        ->forma_farmaceutica->toBe(FormaFarmaceutica::Capsula)
+        ->nombre_comercial->toBe('[DEMO] Marca');
+
+    actingAs($this->medico)->get(route('clinico.pacientes.show', $this->paciente))
+        ->assertSeeInOrder(['[DEMO] Indicado 5 mg', FormaFarmaceutica::Capsula->etiqueta(), '[DEMO] Marca']);
+});
+
+it('requires a dose with a number and a known form', function (array $cambios, string $campo) {
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
+        'tratamientos' => [medicamentoIndicado(Farmaco::factory()->create(), $cambios)],
+    ])->assertSessionHasErrors("tratamientos.0.{$campo}");
+
+    expect($this->paciente->tratamientos()->count())->toBe(0);
+})->with([
+    'no dose' => [['concentracion' => ''], 'concentracion'],
+    'dose without a number' => [['concentracion' => 'mg'], 'concentracion'],
+    'unknown form' => [['forma_farmaceutica' => 'inventada'], 'forma_farmaceutica'],
+]);
 
 it('rejects drugs outside the library and duplicated drugs', function (array $tratamientos) {
     actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), ['tratamientos' => $tratamientos])

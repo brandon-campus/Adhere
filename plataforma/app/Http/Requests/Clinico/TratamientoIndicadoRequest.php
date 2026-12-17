@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Clinico;
 
 use App\Enums\EstadoPaciente;
+use App\Http\Requests\Concerns\ValidaDatosDelFarmaco;
 use App\Http\Requests\Concerns\ValidaPautaPorMomentos;
 use App\Support\Momentos;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Validator;
  */
 class TratamientoIndicadoRequest extends FormRequest
 {
-    use ValidaPautaPorMomentos;
+    use ValidaDatosDelFarmaco, ValidaPautaPorMomentos;
 
     /**
      * @return list<callable(Validator): void>
@@ -44,6 +45,7 @@ class TratamientoIndicadoRequest extends FormRequest
             'enfermedades.*' => ['integer', Rule::exists('enfermedades', 'id')->where('activa', true)],
             'tratamientos' => ['nullable', 'array', 'max:10'],
             'tratamientos.*.farmaco_id' => ['required', 'integer', 'distinct', Rule::exists('farmacos', 'id')->where('activo', true)->where('pendiente_revision', false)],
+            ...$this->reglasDatosDelFarmaco(),
             'tratamientos.*.unidad' => ['required', Rule::in(config('adhere.unidades'))],
             // A demanda (sin pauta fija): se ignoran los momentos.
             'tratamientos.*.a_demanda' => ['nullable', 'boolean'],
@@ -65,6 +67,7 @@ class TratamientoIndicadoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->mensajesDatosDelFarmaco(),
             'tratamientos.*.farmaco_id.required' => __('Elige el medicamento en la biblioteca o quita la fila.'),
             'tratamientos.*.farmaco_id.distinct' => __('Has añadido el mismo medicamento dos veces.'),
             'tratamientos.*.momentos.*.multiple_of' => __('Las unidades van de media en media (0, 0,5, 1, 1,5…).'),

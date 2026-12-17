@@ -59,7 +59,7 @@ it('turns off app tracking: hidden from the patient, no more doses and out of ad
     // El profesional lo sigue viendo en la tabla, con el interruptor apagado.
     actingAs($this->medico)->get(route('clinico.pacientes.show', $this->paciente))
         ->assertOk()
-        ->assertSeeInOrder([__('Seguimiento en la app'), '[DEMO] Seguidina', '1-0-0', __('Desactivado')]);
+        ->assertSeeInOrder([__('Detalle de medicación'), '[DEMO] Seguidina', __('Desactivado en la app'), '1-0-0']);
 });
 
 it('turns app tracking back on and generates the doses again from now', function () {
@@ -74,6 +74,25 @@ it('turns app tracking back on and generates the doses again from now', function
 
     comoPaciente($this->paciente)->get(route('paciente.tratamiento'))
         ->assertSee('[DEMO] Seguidina');
+});
+
+it('turns app tracking off from the edit form without changing the schedule', function () {
+    actingAs($this->medico)->get(route('clinico.pacientes.medicamentos.edit', [$this->paciente, $this->tratamiento]))
+        ->assertOk()
+        ->assertSee(__('Activado en la app del paciente'));
+
+    actingAs($this->medico)->put(route('clinico.pacientes.medicamentos.update', [$this->paciente, $this->tratamiento]), [
+        'seguimiento_app' => 0,
+        'tratamientos' => [[
+            'tratamiento_id' => $this->tratamiento->id, 'unidad' => 'comprimido', 'momentos' => ['manana' => 1, 'tarde' => 0, 'noche' => 0],
+            'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido',
+        ]],
+    ])->assertSessionHasNoErrors()
+        ->assertSessionHas('estado', __(':medicamento actualizado. El paciente verá los cambios en su app.', ['medicamento' => '[DEMO] Seguidina']));
+
+    expect($this->tratamiento->fresh()->seguimiento_app)->toBeFalse()
+        ->and($this->tratamiento->fresh()->pautaVigente->id)->toBe($this->pauta->id)
+        ->and(tomasFuturas($this->tratamiento))->toBe(0);
 });
 
 it('removes a medication after confirming, suspending it and keeping its history', function () {

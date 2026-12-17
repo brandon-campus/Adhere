@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Clinico;
 
 use App\Enums\EstadoPaciente;
+use App\Http\Requests\Concerns\ValidaDatosDelFarmaco;
 use App\Http\Requests\Concerns\ValidaPautaPorMomentos;
 use App\Support\Momentos;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -16,7 +17,7 @@ use Illuminate\Validation\Validator;
  */
 class EditarTratamientoRequest extends FormRequest
 {
-    use ValidaPautaPorMomentos;
+    use ValidaDatosDelFarmaco, ValidaPautaPorMomentos;
 
     public function authorize(): bool
     {
@@ -42,6 +43,7 @@ class EditarTratamientoRequest extends FormRequest
                 'nullable', 'required_without:tratamientos.*.tratamiento_id', 'integer',
                 Rule::exists('farmacos', 'id')->where('activo', true)->where('pendiente_revision', false),
             ],
+            ...$this->reglasDatosDelFarmaco(),
             'tratamientos.*.unidad' => ['required', Rule::in(config('adhere.unidades'))],
             'tratamientos.*.a_demanda' => ['nullable', 'boolean'],
             'tratamientos.*.momentos' => ['required', 'array:'.implode(',', Momentos::MOMENTOS)],
@@ -90,6 +92,7 @@ class EditarTratamientoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->mensajesDatosDelFarmaco(),
             'tratamientos.*.farmaco_id.required_without' => __('Elige el medicamento en la biblioteca o quita la fila.'),
             'tratamientos.*.momentos.*.multiple_of' => __('Las unidades van de media en media (0, 0,5, 1, 1,5…).'),
             'tratamientos.*.dias.required' => __('Elige al menos un día.'),

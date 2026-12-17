@@ -31,6 +31,9 @@ class TratamientoIndicado
 
                 $paciente->tratamientos()->create([
                     'farmaco_id' => (int) $datos['farmaco_id'],
+                    'concentracion' => $datos['concentracion'] ?? null,
+                    'forma_farmaceutica' => $datos['forma_farmaceutica'] ?? null,
+                    'nombre_comercial' => $datos['nombre_comercial'] ?? null,
                     'cantidad' => $normalizado['cantidad'],
                     'unidad' => $normalizado['unidad'],
                     // El profesional indica unidades por momento (Mañana · Tarde · Noche); la hora la elige el paciente.

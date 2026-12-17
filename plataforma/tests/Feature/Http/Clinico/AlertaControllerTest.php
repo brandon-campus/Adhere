@@ -4,6 +4,7 @@ use App\Enums\TipoAlerta;
 use App\Models\Alerta;
 use App\Models\Paciente;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 
 use function Pest\Laravel\actingAs;
 
@@ -12,12 +13,14 @@ beforeEach(function () {
     $this->paciente = Paciente::factory()->for($this->medico, 'medico')->create(['codigo' => 'PAC-TGN-001']);
 });
 
-it('links the sidebar to the alerts page with the pending count', function () {
+it('does not link the alerts from the sidebar nor generate them on a schedule', function () {
     Alerta::factory()->for($this->paciente)->create();
 
     actingAs($this->medico)->get(route('clinico.pacientes.index'))
-        ->assertSee(route('clinico.alertas.index'), false)
-        ->assertSeeInOrder([__('Alertas críticas'), '1', __('sin revisar')]);
+        ->assertOk()
+        ->assertDontSee(route('clinico.alertas.index'), false);
+
+    expect(collect(app(Schedule::class)->events())->contains(fn ($evento): bool => str_contains((string) $evento->command, 'alertas:generar')))->toBeFalse();
 });
 
 it('lists the pending alerts of the doctor own patients', function () {

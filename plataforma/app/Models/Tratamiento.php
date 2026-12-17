@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\FormaFarmaceutica;
 use Database\Factories\TratamientoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['paciente_id', 'farmaco_id', 'cantidad', 'unidad', 'inventario', 'pauta_propuesta', 'activo', 'seguimiento_app'])]
+#[Fillable(['paciente_id', 'farmaco_id', 'concentracion', 'forma_farmaceutica', 'nombre_comercial', 'cantidad', 'unidad', 'inventario', 'pauta_propuesta', 'activo', 'seguimiento_app'])]
 class Tratamiento extends Model
 {
     /** @use HasFactory<TratamientoFactory> */
@@ -46,6 +47,7 @@ class Tratamiento extends Model
     protected function casts(): array
     {
         return [
+            'forma_farmaceutica' => FormaFarmaceutica::class,
             'cantidad' => 'decimal:2',
             'inventario' => 'integer',
             'pauta_propuesta' => 'array',
@@ -102,6 +104,30 @@ class Tratamiento extends Model
     public function pautaVigente(): HasOne
     {
         return $this->hasOne(Pauta::class)->whereNull('reemplazada_at')->latestOfMany();
+    }
+
+    /**
+     * Dosis del fármaco para este paciente ("20 mg"); si no se indicó, la de la biblioteca.
+     */
+    public function concentracionVigente(): ?string
+    {
+        return filled($this->concentracion) ? $this->concentracion : $this->farmaco?->concentracion;
+    }
+
+    /**
+     * "Enalapril 20 mg".
+     */
+    public function nombreConDosis(): string
+    {
+        return trim($this->farmaco->nombre_comercial.' '.$this->concentracionVigente());
+    }
+
+    /**
+     * Forma farmacéutica y nombre comercial, si se indicaron: "Comprimido · Renitec".
+     */
+    public function formaYMarca(): string
+    {
+        return collect([$this->forma_farmaceutica?->etiqueta(), $this->nombre_comercial])->filter()->join(' · ');
     }
 
     /**

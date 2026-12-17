@@ -6,7 +6,6 @@ use App\Enums\EstadoToma;
 use App\Enums\OrigenToma;
 use App\Exceptions\TomaDuplicadaException;
 use App\Exceptions\TomaNoRegistrableException;
-use App\Models\Barrera;
 use App\Models\Paciente;
 use App\Models\Toma;
 use App\Models\TomaBarrera;
@@ -101,17 +100,15 @@ class RegistroDeTomas
     }
 
     /**
-     * Marca la toma como no tomada y guarda los motivos (barreras).
-     *
-     * @param  list<int>  $barreraIds
+     * Marca la toma como no tomada y guarda el motivo: una barrera del catálogo, o null si es otra cosa.
      *
      * @throws TomaNoRegistrableException
      */
-    public function marcarNoTomada(Toma $toma, Paciente $paciente, array $barreraIds, ?string $otroMotivo = null): void
+    public function marcarNoTomada(Toma $toma, Paciente $paciente, ?int $barreraId): void
     {
         $this->asegurarRegistrable($toma);
 
-        DB::transaction(function () use ($toma, $paciente, $barreraIds, $otroMotivo): void {
+        DB::transaction(function () use ($toma, $paciente, $barreraId): void {
             $toma->update([
                 'estado' => EstadoToma::NoTomada,
                 'registrada_en' => now(),
@@ -120,15 +117,7 @@ class RegistroDeTomas
                 'origen' => OrigenToma::App,
             ]);
 
-            $validas = Barrera::query()->where('activa', true)->whereIn('id', $barreraIds)->pluck('id');
-
-            foreach ($validas as $barreraId) {
-                TomaBarrera::query()->create(['toma_id' => $toma->id, 'barrera_id' => $barreraId]);
-            }
-
-            if (filled($otroMotivo)) {
-                TomaBarrera::query()->create(['toma_id' => $toma->id, 'barrera_id' => null, 'texto_libre' => trim($otroMotivo)]);
-            }
+            TomaBarrera::query()->create(['toma_id' => $toma->id, 'barrera_id' => $barreraId]);
         });
     }
 

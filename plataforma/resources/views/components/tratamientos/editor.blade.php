@@ -59,9 +59,8 @@
 
                 {{-- Medicamento elegido --}}
                 <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-navy-50 px-4 py-3" x-show="t.farmaco_id">
-                    <span x-show="farmaco(t.farmaco_id)"><span class="font-bold text-navy" x-text="farmaco(t.farmaco_id)?.nombre"></span> <span class="text-muted" x-text="farmaco(t.farmaco_id)?.concentracion"></span></span>
                     {{-- Un medicamento en curso puede no estar en la biblioteca (p. ej. pendiente de revisión): se muestra su nombre. --}}
-                    <span x-show="!farmaco(t.farmaco_id)" class="font-bold text-navy" x-text="t.nombre"></span>
+                    <span><span class="font-bold text-navy" x-text="farmaco(t.farmaco_id)?.nombre || t.nombre"></span> <span class="text-muted" x-text="t.concentracion || farmaco(t.farmaco_id)?.concentracion"></span></span>
                     <button type="button" class="btn-texto min-h-10 text-sm" x-show="!t.indicado && !t.tratamiento_id" @click="t.farmaco_id = null">{{ __('Cambiar') }}</button>
                 </div>
 
@@ -75,6 +74,26 @@
 
                 <div x-show="t.farmaco_id || t.pendiente" class="mt-4 space-y-4">
                     @if ($porMomentos)
+                        {{-- Profesional: dosis del fármaco, forma y marca --}}
+                        <div class="grid gap-3 sm:grid-cols-3">
+                            <div>
+                                <label :for="`dosis-${t.uid}`" class="campo-label text-sm">{{ __('Dosis') }} <span class="text-critico" aria-hidden="true">*</span></label>
+                                <input :id="`dosis-${t.uid}`" :name="`tratamientos[${i}][concentracion]`" class="campo" x-model="t.concentracion" placeholder="{{ __('Ej.: 20 mg') }}" maxlength="60" autocomplete="off" required>
+                            </div>
+                            <div>
+                                <label :for="`forma-${t.uid}`" class="campo-label text-sm">{{ __('Forma farmacéutica') }}</label>
+                                <select :id="`forma-${t.uid}`" :name="`tratamientos[${i}][forma_farmaceutica]`" class="campo" x-model="t.forma_farmaceutica">
+                                    <option value="">{{ __('Sin indicar') }}</option>
+                                    @foreach (\App\Enums\FormaFarmaceutica::cases() as $forma)
+                                        <option value="{{ $forma->value }}">{{ $forma->etiqueta() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label :for="`marca-${t.uid}`" class="campo-label text-sm">{{ __('Nombre comercial') }}</label>
+                                <input :id="`marca-${t.uid}`" :name="`tratamientos[${i}][nombre_comercial]`" class="campo" x-model="t.nombre_comercial" placeholder="{{ __('Opcional') }}" maxlength="120" autocomplete="off">
+                            </div>
+                        </div>
                         {{-- Profesional: unidades por momento del día --}}
                         <div>
                             <label :for="`uni-${t.uid}`" class="campo-label text-sm">{{ __('Unidad') }}</label>

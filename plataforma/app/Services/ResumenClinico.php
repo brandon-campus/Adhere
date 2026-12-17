@@ -6,9 +6,9 @@ use App\Enums\DimensionOms;
 use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
 use App\Enums\NivelAdherencia;
+use App\Models\Barrera;
 use App\Models\Paciente;
 use App\Models\Toma;
-use App\Models\TomaBarrera;
 use App\Models\Tratamiento;
 use App\Models\User;
 use App\Support\Momentos;
@@ -22,12 +22,7 @@ use Illuminate\Support\Collection;
  */
 class ResumenClinico
 {
-    /**
-     * Días hacia atrás para la barrera detectada y el resumen por dimensión OMS.
-     */
-    public const DIAS_BARRERAS = 90;
-
-    public function __construct(private AdherenciaService $adherencia, private Ajustes $ajustes) {}
+    public function __construct(private AdherenciaService $adherencia, private Ajustes $ajustes, private BarrerasPaciente $barreras) {}
 
     /**
      * Pacientes visibles para el profesional (activos y pendientes de vincular), con su semáforo por medicamento.
@@ -78,7 +73,7 @@ class ResumenClinico
     /**
      * Datos de la ficha del paciente.
      *
-     * @return array{medicamentos: Collection<int, array<string, mixed>>, evolucion: array<int, list<array{etiqueta: string, porcentaje: int|null, nivel: NivelAdherencia, actual: bool}>>, sugerencias: Collection<int, array{medicamento: string, texto: string}>, dimensiones: Collection<int, array{dimension: DimensionOms, total: int}>, mes: string}
+     * @return array{medicamentos: Collection<int, array<string, mixed>>, evolucion: array<int, list<array{etiqueta: string, porcentaje: int|null, nivel: NivelAdherencia, actual: bool}>>, sugerencias: Collection<int, array{medicamento: string, texto: string}>, registrosBarreras: Collection<int, array{tratamiento_id: int|null, barrera: Barrera|null, nombre: string, dimension: DimensionOms|null}>, dimensiones: Collection<int, array{dimension: DimensionOms|null, total: int}>, mes: string}
      */
     public function ficha(Paciente $paciente): array
     {
@@ -92,7 +87,7 @@ class ResumenClinico
         [$desde, $hasta] = $this->adherencia->periodoActual();
         $actual = $this->adherencia->porTratamiento($ids, $desde, $hasta);
         $esteMes = $this->adherencia->porTratamiento($ids, now()->startOfMonth(), now());
-        $barreras = $this->barreras($ids);
+        $registros = $this->barreras->registros($paciente);
         // En el periodo de adherencia, aparte (no cuentan): tomas extra (otra toma de un momento ya tomado)
         // y usos de los medicamentos a demanda.
         $fueraDePauta = Toma::query()
@@ -117,8 +112,10 @@ class ResumenClinico
             'extras' => (int) ($fueraDePauta[$t->id]->extras ?? 0),
             'a_demanda' => (bool) $t->pautaVigente?->a_demanda,
             'usos' => (int) ($fueraDePauta[$t->id]->usos ?? 0),
-            'barrera' => $barreras->where('tratamiento_id', $t->id)->countBy('barrera_id')->sortDesc()->keys()
-                ->map(fn ($id) => $barreras->firstWhere('barrera_id', $id)?->barrera)->first(),
+            'barrera' => $registros->where('tratamiento_id', $t->id)->whereNotNull('barrera')
+                ->groupBy(fn (array $registro): int => $registro['barrera']->id)
+                ->sortByDesc(fn (Collection $grupo): int => $grupo->count())
+                ->first()[0]['barrera'] ?? null,
         ]);
 
         return [
@@ -128,10 +125,8 @@ class ResumenClinico
                 ->filter(fn (array $m): bool => filled($m['barrera']?->sugerencia_medico))
                 ->map(fn (array $m): array => ['medicamento' => $m['tratamiento']->farmaco->nombre_comercial, 'texto' => $m['barrera']->sugerencia_medico])
                 ->values(),
-            'dimensiones' => collect(DimensionOms::cases())->map(fn (DimensionOms $d): array => [
-                'dimension' => $d,
-                'total' => $barreras->filter(fn (TomaBarrera $r): bool => $r->barrera?->dimension_oms === $d)->count(),
-            ]),
+            'registrosBarreras' => $registros,
+            'dimensiones' => $this->barreras->porDimension($registros),
             'mes' => now()->translatedFormat('F'),
         ];
     }
@@ -163,25 +158,6 @@ class ResumenClinico
                 'actual' => $mes['actual'],
             ])->all(),
         ])->all();
-    }
-
-    /**
-     * Barreras reportadas en los últimos días para estos tratamientos (con el tratamiento al que pertenecen).
-     *
-     * @param  Collection<int, int>  $ids
-     * @return Collection<int, TomaBarrera>
-     */
-    private function barreras(Collection $ids): Collection
-    {
-        return TomaBarrera::query()
-            ->select('toma_barrera.*', 'tomas.tratamiento_id')
-            ->join('tomas', 'tomas.id', '=', 'toma_barrera.toma_id')
-            ->whereIn('tomas.tratamiento_id', $ids)
-            ->where('tomas.estado', EstadoToma::NoTomada)
-            ->where('tomas.programada_para', '>=', now()->subDays(self::DIAS_BARRERAS))
-            ->whereNotNull('toma_barrera.barrera_id')
-            ->with('barrera')
-            ->get();
     }
 
     /**

@@ -51,8 +51,8 @@ function filaEnCurso(Tratamiento $tratamiento, array $cambios = []): array
 
 it('shows the edit button in the patient file only to their doctor', function () {
     actingAs($this->medico)->get(route('clinico.pacientes.show', $this->paciente))
-        ->assertSee(__('Editar tratamiento'))
-        ->assertSee(route('clinico.pacientes.tratamiento-actual.edit', $this->paciente), false);
+        ->assertSee(route('clinico.pacientes.medicamentos.create', $this->paciente), false)
+        ->assertSee(route('clinico.pacientes.medicamentos.edit', [$this->paciente, $this->tratamiento]), false);
 
     actingAs($this->medico)->get(route('clinico.pacientes.tratamiento-actual.edit', $this->paciente))
         ->assertOk()
@@ -65,7 +65,7 @@ it('adds a medication with its morning-afternoon-night schedule; the patient wil
 
     actingAs($this->medico)->put(route('clinico.pacientes.tratamiento-actual.update', $this->paciente), ['tratamientos' => [
         filaEnCurso($this->tratamiento),
-        ['farmaco_id' => $nuevo->id, 'unidad' => 'comprimido', 'momentos' => ['manana' => 0, 'tarde' => 0.5, 'noche' => 0], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido'],
+        ['farmaco_id' => $nuevo->id, 'concentracion' => '20 mg', 'unidad' => 'comprimido', 'momentos' => ['manana' => 0, 'tarde' => 0.5, 'noche' => 0], 'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido'],
     ]])->assertRedirect(route('clinico.pacientes.show', $this->paciente));
 
     $anadido = $this->paciente->tratamientos()->where('farmaco_id', $nuevo->id)->sole();
@@ -108,6 +108,28 @@ it('changes the schedule of a medication keeping the history and the patient tim
 
     expect(AuditoriaAcceso::query()->where('accion', EdicionTratamientoClinico::ACCION_AUDITORIA)->sole()->detalle['modificados'][0]['medicamento'])
         ->toBe($this->tratamiento->farmaco->nombre_comercial);
+});
+
+it('changes the dose, form and brand without regenerating the doses', function () {
+    $this->tratamiento->update(['concentracion' => '20 mg']);
+    $tomas = Toma::query()->pluck('id')->sort()->values()->all();
+
+    actingAs($this->medico)->put(route('clinico.pacientes.medicamentos.update', [$this->paciente, $this->tratamiento]), ['tratamientos' => [
+        filaEnCurso($this->tratamiento, ['concentracion' => '5 mg', 'forma_farmaceutica' => 'comprimido', 'nombre_comercial' => '[DEMO] Marca']),
+    ]])->assertSessionHasNoErrors()->assertRedirect(route('clinico.pacientes.show', $this->paciente));
+
+    expect($this->tratamiento->fresh())
+        ->concentracion->toBe('5 mg')
+        ->nombre_comercial->toBe('[DEMO] Marca')
+        ->and($this->tratamiento->fresh()->pautaVigente->id)->toBe($this->pauta->id)
+        ->and(Toma::query()->pluck('id')->sort()->values()->all())->toBe($tomas);
+
+    $cambio = AuditoriaAcceso::query()->where('accion', EdicionTratamientoClinico::ACCION_AUDITORIA)->sole()->detalle['modificados'][0];
+    expect($cambio['antes'])->toStartWith('20 mg · 1-0-1')
+        ->and($cambio['despues'])->toStartWith('5 mg · Comprimido · [DEMO] Marca · 1-0-1');
+
+    $this->flushSession();
+    comoPaciente($this->paciente)->get(route('paciente.tratamiento'))->assertSee('5 mg · Comprimido · [DEMO] Marca');
 });
 
 it('asks the patient for the time of a new moment of the day', function () {

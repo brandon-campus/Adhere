@@ -19,6 +19,7 @@ class MedicamentoPacienteRequest extends EditarTratamientoRequest
         return [
             ...parent::rules(),
             'tratamientos' => ['required', 'array', 'size:1'],
+            'seguimiento_app' => ['nullable', 'boolean'],
         ];
     }
 

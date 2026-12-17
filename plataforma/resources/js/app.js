@@ -23,6 +23,7 @@ const normalizar = (texto) => (texto || '').toLowerCase().normalize('NFD').repla
 
 let contador = 0;
 const MOMENTOS = ['manana', 'tarde', 'noche'];
+const FORMA_POR_UNIDAD = { comprimido: 'comprimido', capsula: 'capsula', ml: 'solucion_oral', gota: 'gotas', sobre: 'sobre' };
 const HORAS_MOMENTOS = { manana: '09:00', tarde: '15:00', noche: '21:00' };
 
 /** Unidades por momento con las tres claves; null si no hay ninguna dosis. */
@@ -50,6 +51,10 @@ const nuevoTratamiento = (datos = {}, { porMomentos = false } = {}) => {
         // Medicamento en curso (edición del profesional): no se cambia el fármaco y quitarlo lo suspende.
         tratamiento_id: datos.tratamiento_id ? Number(datos.tratamiento_id) : null,
         nombre: datos.nombre || '',
+        // Dosis del fármaco (20 mg), forma farmacéutica y marca: las indica el profesional.
+        concentracion: datos.concentracion || '',
+        forma_farmaceutica: datos.forma_farmaceutica || '',
+        nombre_comercial: datos.nombre_comercial || '',
         farmaco_id: datos.farmaco_id ? Number(datos.farmaco_id) : null,
         nombre_libre: datos.nombre_libre || '',
         pendiente: Boolean(datos.nombre_libre),
@@ -201,6 +206,11 @@ const editorTratamientos = ({ farmacos, iniciales, enfermedades, alMenosUno = tr
         return MOMENTOS.filter((m) => unidades(tratamiento.momentos?.[m]) > 0);
     },
 
+    /** "Enalapril 20 mg" */
+    nombreConDosis(tratamiento) {
+        return `${this.farmaco(tratamiento.farmaco_id)?.nombre || tratamiento.nombre} ${tratamiento.concentracion}`.trim();
+    },
+
     farmaco(id) {
         return this.farmacos.find((f) => f.id === Number(id));
     },
@@ -220,6 +230,9 @@ const editorTratamientos = ({ farmacos, iniciales, enfermedades, alMenosUno = tr
     elegir(tratamiento, farmaco) {
         tratamiento.farmaco_id = farmaco.id;
         tratamiento.unidad = farmaco.unidades?.[0] || tratamiento.unidad;
+        tratamiento.concentracion = farmaco.concentracion || '';
+        tratamiento.forma_farmaceutica = FORMA_POR_UNIDAD[tratamiento.unidad] || '';
+        tratamiento.nombre_comercial = '';
         tratamiento.q = '';
     },
 
@@ -505,6 +518,26 @@ document.addEventListener('alpine:init', () => {
         suspendidos() {
             const quedan = this.tratamientos.map((t) => t.tratamiento_id).filter(Boolean);
             return this.enCurso.filter((t) => !quedan.includes(t.id)).map((t) => t.nombre);
+        },
+
+        /** Vista resumida antes de guardar. */
+        revisando: false,
+
+        /** Faltan datos que el servidor exige: se envía tal cual para que muestre el error. */
+        incompleto() {
+            return this.tratamientos.some((t) => (!t.tratamiento_id && (!t.farmaco_id || !t.concentracion.trim()))
+                || (!t.a_demanda && !this.momentosConDosis(t).length));
+        },
+
+        /** El primer envío muestra el resumen; el segundo, desde el resumen, guarda. */
+        revisar(evento) {
+            if (this.revisando || this.incompleto() || (!this.tratamientos.length && !this.suspendidos().length)) return;
+            evento.preventDefault();
+            this.revisando = true;
+            this.$nextTick(() => {
+                this.$refs.resumen.scrollIntoView({ block: 'center' });
+                this.$refs.resumen.focus({ preventScroll: true });
+            });
         },
 
         alternarEnfermedad(id) {

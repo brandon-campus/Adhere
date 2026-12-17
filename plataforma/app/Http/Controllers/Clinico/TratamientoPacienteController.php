@@ -52,7 +52,10 @@ class TratamientoPacienteController extends Controller
                 return [
                     'tratamiento_id' => $t->id,
                     'farmaco_id' => $t->farmaco_id,
-                    'nombre' => trim($t->farmaco->nombre_comercial.' '.$t->farmaco->concentracion),
+                    'nombre' => $t->farmaco->nombre_comercial,
+                    'concentracion' => $t->concentracionVigente(),
+                    'forma_farmaceutica' => $t->forma_farmaceutica?->value,
+                    'nombre_comercial' => $t->nombre_comercial,
                     'unidad' => $t->unidad,
                     'a_demanda' => $pauta->a_demanda,
                     'momentos' => $pauta->cantidadesPorMomento(),

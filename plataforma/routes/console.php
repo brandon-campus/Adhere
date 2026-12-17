@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('tomas:materializar')->hourly()->withoutOverlapping();
 Schedule::command('tomas:cerrar-vencidas')->everyFifteenMinutes()->withoutOverlapping();
-Schedule::command('alertas:generar')->hourlyAt(5)->withoutOverlapping();
+// Sin `alertas:generar`: la clienta pidió no generar alertas por el momento (diciembre 2026). El comando sigue disponible.
 
 // Avisos push (PRD §2): en cada toma, cada minuto; resúmenes a las 08:00 [A CONFIRMAR horario].
 Schedule::command('avisos:tomas')->everyMinute()->withoutOverlapping();

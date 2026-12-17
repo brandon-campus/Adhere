@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\DimensionOms;
+use App\Models\Barrera;
 use App\Models\BarreraDetectada;
 use App\Models\Intervencion;
 use App\Models\Paciente;
@@ -9,61 +11,47 @@ use App\Models\Tratamiento;
 use Illuminate\Support\Collection;
 
 /**
- * Informe del asistente para la ficha del paciente (panel clínico).
- * Usa solo la clasificación guardada (barreras detectadas, intervenciones de Adhere):
- * nunca lee la frase del paciente ni la conversación.
+ * Barreras, intervenciones y sugerencias para la ficha del paciente (panel clínico).
+ * Usa solo la clasificación guardada: nunca lee la frase del paciente ni la conversación.
  */
 class InformeAsistente
 {
+    public function __construct(private BarrerasPaciente $barreras) {}
+
     /**
      * @param  Collection<int, array{tratamiento: Tratamiento}&array<string, mixed>>  $medicamentos  Filas de ResumenClinico::ficha() (con su semáforo).
+     * @param  Collection<int, array{tratamiento_id: int|null, barrera: Barrera|null, nombre: string, dimension: DimensionOms|null}>  $registros  BarrerasPaciente::registros()
      * @return array{
-     *     filas: Collection<int, array{tratamiento: Tratamiento|null, medicamento: array<string, mixed>|null, barreras: Collection<int, array{subbarrera: string, dimension: string, veces: int}>}>,
+     *     filas: Collection<int, array{tratamiento: Tratamiento|null, medicamento: array<string, mixed>|null, barreras: Collection<int, array{nombre: string, dimension: DimensionOms|null, veces: int}>}>,
      *     intervenciones: Collection<int, Intervencion>,
      *     sugerencias: Collection<int, array{medicamento: string|null, subbarrera: string, veces: int, recomendacion: string|null}>,
-     *     dias: int,
-     *     sugerencia_min_veces: int,
-     *     sugerencia_dias: int,
      * }
      */
-    public function generar(Paciente $paciente, int $dias, Collection $medicamentos): array
+    public function generar(Paciente $paciente, Collection $medicamentos, Collection $registros): array
     {
-        $desde = now()->subDays($dias);
-
-        $detecciones = $paciente->barrerasDetectadas()
-            ->where('created_at', '>=', $desde)
-            ->with('tratamiento.farmaco')
-            ->latest()
-            ->latest('id')
-            ->get();
-
-        // Cuentan todas las detecciones (el médico ya no las confirma ni las descarta).
         $filas = $medicamentos->map(fn (array $m): array => [
             'tratamiento' => $m['tratamiento'],
             'medicamento' => $m,
-            'barreras' => $this->agrupar($detecciones->where('tratamiento_id', $m['tratamiento']->id)),
+            'barreras' => $this->barreras->agrupar($registros->where('tratamiento_id', $m['tratamiento']->id)),
         ]);
 
-        $sinMedicamento = $detecciones->filter(fn (BarreraDetectada $b): bool => $b->tratamiento_id === null
-            || ! $medicamentos->contains(fn (array $m): bool => $m['tratamiento']->id === $b->tratamiento_id));
+        $activos = $medicamentos->map(fn (array $m): int => $m['tratamiento']->id);
+        $sinMedicamento = $registros->whereNotIn('tratamiento_id', $activos);
 
         if ($sinMedicamento->isNotEmpty()) {
-            $filas->push(['tratamiento' => null, 'medicamento' => null, 'barreras' => $this->agrupar($sinMedicamento)]);
+            $filas->push(['tratamiento' => null, 'medicamento' => null, 'barreras' => $this->barreras->agrupar($sinMedicamento)]);
         }
 
         return [
             'filas' => $filas->values(),
             'intervenciones' => $paciente->intervenciones()
                 ->deAsistente()
-                ->where('created_at', '>=', $desde)
+                ->where('created_at', '>=', now()->subDays(BarrerasPaciente::DIAS))
                 ->with('tratamiento.farmaco')
                 ->latest('fecha')
                 ->latest('id')
                 ->get(),
             'sugerencias' => $this->sugerencias($paciente),
-            'dias' => $dias,
-            'sugerencia_min_veces' => (int) config('adhere.asistente.sugerencia_min_veces'),
-            'sugerencia_dias' => (int) config('adhere.asistente.sugerencia_dias'),
         ];
     }
 
@@ -91,25 +79,6 @@ class InformeAsistente
                 'veces' => $grupo->count(),
                 // El grupo va del más reciente al más antiguo.
                 'recomendacion' => $grupo->first(fn (BarreraDetectada $b): bool => filled($b->recomendacion))?->recomendacion,
-            ])
-            ->sortByDesc('veces')
-            ->values();
-    }
-
-    /**
-     * Subbarreras agrupadas (sin mayúsculas ni acentos) con su dimensión y número de veces.
-     *
-     * @param  Collection<int, BarreraDetectada>  $barreras
-     * @return Collection<int, array{subbarrera: string, dimension: string, veces: int}>
-     */
-    private function agrupar(Collection $barreras): Collection
-    {
-        return $barreras
-            ->groupBy(fn (BarreraDetectada $b): string => AsistentePaciente::normalizar($b->subbarrera))
-            ->map(fn (Collection $grupo): array => [
-                'subbarrera' => $grupo->first()->subbarrera,
-                'dimension' => $grupo->first()->dimension,
-                'veces' => $grupo->count(),
             ])
             ->sortByDesc('veces')
             ->values();

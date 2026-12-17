@@ -2,6 +2,7 @@
 
 use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
+use App\Enums\MenuBarrera;
 use App\Filament\Pages\Configuracion;
 use App\Filament\Pages\Escritorio;
 use App\Filament\Resources\AvisosLegales\Pages\ListAvisosLegales;
@@ -144,14 +145,17 @@ it('reassigns the patients of a professional who is removed', function () {
         ->and($pacientes->each->refresh()->pluck('medico_id')->unique()->all())->toBe([$relevo->id]);
 });
 
-it('allows at most six barriers in the simple view', function () {
-    Barrera::factory()->count(6)->create(['en_vista_simple' => true]);
+it('creates a barrier and chooses where it is offered to the patient', function () {
     $this->actingAs($this->admin);
 
     Livewire::test(CreateBarrera::class)
-        ->fillForm(['dimension_oms' => 'paciente', 'slug' => 'nueva', 'en_vista_simple' => true, 'activa' => true, 'texto' => ['es' => '[DEMO] Nueva']])
+        ->fillForm(['dimension_oms' => 'paciente', 'slug' => 'nueva', 'codigo' => '1.10', 'nombre' => '[DEMO] Nombre clínico', 'menu' => 'otro', 'activa' => true, 'texto' => ['es' => '[DEMO] Nueva']])
         ->call('create')
-        ->assertHasFormErrors(['en_vista_simple']);
+        ->assertHasNoFormErrors();
+
+    expect(Barrera::query()->where('slug', 'nueva')->sole())
+        ->menu->toBe(MenuBarrera::Otro)
+        ->nombre->toBe('[DEMO] Nombre clínico');
 });
 
 it('stores only the filled translations of a drug', function () {
