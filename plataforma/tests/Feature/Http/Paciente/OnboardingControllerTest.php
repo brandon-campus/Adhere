@@ -96,7 +96,7 @@ it('never asks the server for the patient name', function () {
     withSession(['onboarding.consentimiento' => ['aviso_legal_id' => 1, 'aceptado_at' => now()]])
         ->get(route('paciente.registro.perfil'))
         ->assertOk()
-        ->assertSee(__('Se guarda solo en este dispositivo.'))
+        ->assertSee(__('¿Cómo prefieres que te llamemos?'))
         ->assertDontSee('name="nombre"', false);
 });
 

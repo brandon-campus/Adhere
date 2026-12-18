@@ -328,7 +328,6 @@
     "S": "Ds",
     "Sábado": "Dissabte",
     "Se enviará una solicitud al equipo de Adhere para borrar tus datos del servidor.": "S’enviarà una sol·licitud a l’equip d’Adhere per esborrar les teves dades del servidor.",
-    "Se guarda solo en este dispositivo.": "Només es desa en aquest dispositiu.",
     "Se guardan cifradas y solo las ve el equipo sanitario.": "Es desen xifrades i només les veu l’equip sanitari.",
     "Selecciona al menos una enfermedad.": "Selecciona almenys una malaltia.",
     "semanas": "setmanes",
@@ -381,7 +380,6 @@
     "Tu adherencia este mes": "La teva adherència aquest mes",
     "Tu cuenta está bloqueada. Contacta con el equipo de Adhere.": "El teu compte està bloquejat. Contacta amb l’equip d’Adhere.",
     "Tu médico te ha indicado este tratamiento. Revisa que coincida con tus tomas habituales e indica las horas a las que lo tomas.": "El teu metge t’ha indicat aquest tractament. Revisa que coincideixi amb les teves preses habituals i indica les hores a què el prens.",
-    "Tu nombre": "El teu nom",
     "Tu nombre no se recupera, porque solo se guardaba en el móvil anterior. Podrás escribirlo de nuevo en Mi perfil.": "El teu nom no es recupera, perquè només es desava al mòbil anterior. El podràs tornar a escriure a El meu perfil.",
     "Tu perfil": "El teu perfil",
     "Tu profesional sanitario lo revisará y añadirá su información.": "El teu professional sanitari el revisarà i n’afegirà la informació.",
@@ -676,5 +674,6 @@
     "Otras personas con medicación similar": "Altres persones amb una medicació similar",
     "Fuente: :fuente": "Font: :fuente",
     "Te lo entrega tu profesional sanitario.": "Te’l dona el teu professional sanitari.",
-    "al menos una": "almenys una"
+    "al menos una": "almenys una",
+    "¿Cómo prefieres que te llamemos?": "Com prefereixes que et diguem?"
 }

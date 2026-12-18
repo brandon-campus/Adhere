@@ -59,8 +59,7 @@
                     @method('PUT')
                     {{-- Nombre: SIN atributo name, solo en el dispositivo --}}
                     <div class="mt-4">
-                        <label for="nombre" class="campo-label">{{ __('Tu nombre') }}</label>
-                        <span class="campo-ayuda flex items-center gap-1.5"><x-lucide-smartphone class="size-4" aria-hidden="true" />{{ __('Se guarda solo en este dispositivo.') }}</span>
+                        <label for="nombre" class="campo-label">{{ __('¿Cómo prefieres que te llamemos?') }}</label>
                         <input id="nombre" class="campo" x-model="nombre" autocomplete="given-name">
                     </div>
 

@@ -328,7 +328,6 @@
     "S": "S",
     "Sábado": "Saturday",
     "Se enviará una solicitud al equipo de Adhere para borrar tus datos del servidor.": "A request will be sent to the Adhere team to delete your data from the server.",
-    "Se guarda solo en este dispositivo.": "Saved only on this device.",
     "Se guardan cifradas y solo las ve el equipo sanitario.": "Stored encrypted and visible only to the care team.",
     "Selecciona al menos una enfermedad.": "Select at least one condition.",
     "semanas": "weeks",
@@ -381,7 +380,6 @@
     "Tu adherencia este mes": "Your adherence this month",
     "Tu cuenta está bloqueada. Contacta con el equipo de Adhere.": "Your account is locked. Please contact the Adhere team.",
     "Tu médico te ha indicado este tratamiento. Revisa que coincida con tus tomas habituales e indica las horas a las que lo tomas.": "Your doctor has prescribed this treatment. Check that it matches the doses you usually take and enter the times you take it.",
-    "Tu nombre": "Your name",
     "Tu nombre no se recupera, porque solo se guardaba en el móvil anterior. Podrás escribirlo de nuevo en Mi perfil.": "Your name is not restored because it was only saved on your previous phone. You can enter it again in My profile.",
     "Tu perfil": "Your profile",
     "Tu profesional sanitario lo revisará y añadirá su información.": "Your healthcare professional will review it and add its information.",
@@ -676,5 +674,6 @@
     "Otras personas con medicación similar": "Other people on similar medication",
     "Fuente: :fuente": "Source: :fuente",
     "Te lo entrega tu profesional sanitario.": "Your healthcare professional gives it to you.",
-    "al menos una": "at least one"
+    "al menos una": "at least one",
+    "¿Cómo prefieres que te llamemos?": "What would you like us to call you?"
 }
