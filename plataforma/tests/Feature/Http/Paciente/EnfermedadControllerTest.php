@@ -50,3 +50,31 @@ it('groups the content in one block per disease, collapsed by default', function
         ->assertSeeInOrder([$primera->nombre, $deLaPrimera->titulo, $segunda->nombre, $deLaSegunda->titulo])
         ->assertDontSee('<details open', false);
 });
+
+it('gives each question its own icon and shows the tips without one', function () {
+    $paciente = Paciente::factory()->create();
+    $enfermedad = Enfermedad::factory()->create();
+    $paciente->enfermedades()->attach($enfermedad);
+    $preguntas = collect(['¿Qué es?', '¿Qué es importante saber?', '¿A qué parte de mi cuerpo daña?', 'Consejos'])
+        ->map(fn (string $titulo): Contenido => Contenido::factory()->for($enfermedad)->create(['tipo' => TipoContenido::Texto, 'titulo' => ['es' => $titulo]]));
+
+    expect($preguntas->map->icono()->all())->toBe(['circle-help', 'lightbulb', 'person-standing', null]);
+
+    comoPaciente($paciente)->get(route('paciente.enfermedad'))->assertOk();
+});
+
+it('shows each tip summarised by its title, with the explanation to unfold', function () {
+    $paciente = Paciente::factory()->create();
+    $enfermedad = Enfermedad::factory()->create();
+    $paciente->enfermedades()->attach($enfermedad);
+    Contenido::factory()->for($enfermedad)->create([
+        'tipo' => TipoContenido::Texto,
+        'titulo' => ['es' => 'Consejos'],
+        'cuerpo' => ['es' => "Dejar de fumar: El tabaco sube la tensión.\n\nReducir el estrés.\n\nFuente: Fundación de prueba"],
+    ]);
+
+    comoPaciente($paciente)->get(route('paciente.enfermedad'))
+        ->assertOk()
+        ->assertSeeInOrder(['aria-expanded', 'Dejar de fumar', 'El tabaco sube la tensión.', 'Reducir el estrés', 'Fuente: Fundación de prueba'], false)
+        ->assertDontSee('Dejar de fumar: El tabaco', false);
+});

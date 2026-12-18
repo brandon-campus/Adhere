@@ -23,8 +23,9 @@ Los motivos que marca el paciente nunca llegan a la tabla, y lo que detecta el a
 
 ## Fase 0 — Volver a poner en marcha el asistente
 
-- [ ] **(Brandon)** Recargar los créditos de n8n, o poner una credencial propia del proveedor en el nodo del modelo.
-- [ ] **(Brandon)** Comprobar que los embeddings de OpenAI también tienen crédito. Si usan el mismo saldo, fallará la búsqueda en los documentos.
+- [x] Modelo y embeddings pasados a Google Gemini con credencial propia (17/12/2026). Probado en producción: preguntas sobre el fármaco y sobre barreras.
+- [x] Máximo 2 búsquedas por mensaje y tope de 10 pasos: con 6, las preguntas de barreras se quedaban buscando y daban error.
+- [ ] **(Brandon)** Cambiar la clave de Gemini (se compartió por chat) y activar la facturación del proyecto antes de usarlo con pacientes reales.
 - [ ] Ejecutar "Cargar documentos" en n8n si se reinició: la base vive en memoria y se borra al reiniciar. Para el estudio hay que pasarla a una base persistente.
 - [x] Laravel: tratar `"error": true` como fallo (registrarlo y mostrar "Reintentar"). Hoy se guarda como una respuesta normal y no queda aviso.
 
@@ -155,7 +156,7 @@ Además, la nueva confirmación deja de avisar que el profesional ve los motivos
 5. Política de privacidad: servidor, proveedor de IA y quién accede.
 
 **De Brandon**
-1. Créditos de n8n (Fase 0).
+1. Clave nueva y facturación de Gemini (Fase 0).
 2. Servicio de correo y dominio remitente (Fase 4).
 3. Claves VAPID y Scheduler en Laravel Cloud (Fase 6).
 4. Acordar con Paula si "Compartir con un familiar" entra en este alcance.

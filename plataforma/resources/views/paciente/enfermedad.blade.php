@@ -1,10 +1,6 @@
 <x-layouts.paciente :titulo="__('Mi enfermedad')" pestana="enfermedad">
     @php
-        $tipos = [
-            'video' => [__('Vídeo'), 'play'],
-            'texto' => [__('Información'), 'heart-pulse'],
-            'audio' => [__('Audio'), 'headphones'],
-        ];
+        $etiquetas = ['video' => __('Vídeo'), 'texto' => __('Información'), 'audio' => __('Audio')];
         $youtube = function (?string $url): ?string {
             if (! $url || ! preg_match('~(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})~', $url, $m)) {
                 return null;
@@ -31,12 +27,15 @@
                         @foreach ($enfermedad->contenidos as $contenido)
                             @php
                                 $tipo = $contenido->tipo->value;
-                                [$etiqueta, $icono] = $tipos[$tipo];
+                                $etiqueta = $etiquetas[$tipo];
+                                $icono = $contenido->icono();
                                 $embed = $tipo === 'video' ? $youtube($contenido->url) : null;
                             @endphp
                             <details class="group" x-data="{ abierto: false }" @toggle="abierto = $el.open">
                                 <summary class="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2 hover:bg-fondo">
-                                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-fondo text-navy"><x-dynamic-component :component="'lucide-'.$icono" class="size-5" aria-hidden="true" /></span>
+                                    @if ($icono)
+                                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-fondo text-navy"><x-dynamic-component :component="'lucide-'.$icono" class="size-5" aria-hidden="true" /></span>
+                                    @endif
                                     <span class="min-w-0 flex-1">
                                         @if ($tipo !== 'texto')
                                             <span class="block text-sm text-muted">{{ $etiqueta }}</span>
@@ -57,7 +56,36 @@
                                             <audio class="w-full" controls preload="none" src="{{ $contenido->url }}"></audio>
                                         </template>
                                     @endif
-                                    @if (filled($contenido->cuerpo))
+                                    @if ($contenido->esConsejos() && filled($contenido->cuerpo))
+                                        {{-- Consejos: cada punto resumido en su título; la explicación se despliega al tocarlo --}}
+                                        @php ['puntos' => $puntos, 'fuente' => $fuente] = $contenido->puntos(); @endphp
+                                        <ul class="space-y-2">
+                                            @foreach ($puntos as $punto)
+                                                <li class="rounded-xl border border-borde">
+                                                    @if ($punto['titulo'] !== '' && $punto['texto'] !== '')
+                                                        <div x-data="{ abierto: false }">
+                                                            <button type="button" class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left font-semibold text-navy" @click="abierto = !abierto" :aria-expanded="abierto.toString()">
+                                                                <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-salud-50 text-salud-600" aria-hidden="true">
+                                                                    <x-lucide-plus class="size-4" x-show="!abierto" />
+                                                                    <x-lucide-minus class="size-4" x-show="abierto" x-cloak />
+                                                                </span>
+                                                                <span class="min-w-0 flex-1">{{ $punto['titulo'] }}</span>
+                                                            </button>
+                                                            <p class="px-3 pb-3 pl-13 whitespace-pre-line" x-show="abierto" x-cloak>{{ $punto['texto'] }}</p>
+                                                        </div>
+                                                    @else
+                                                        <p class="flex min-h-12 items-center gap-3 px-3 py-2 {{ $punto['titulo'] !== '' ? 'font-semibold text-navy' : '' }}">
+                                                            <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-salud-50 text-salud-600" aria-hidden="true"><x-lucide-check class="size-4" /></span>
+                                                            <span class="min-w-0 flex-1">{{ $punto['titulo'] !== '' ? $punto['titulo'] : $punto['texto'] }}</span>
+                                                        </p>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                        @if ($fuente)
+                                            <p class="text-sm text-muted">{{ $fuente }}</p>
+                                        @endif
+                                    @elseif (filled($contenido->cuerpo))
                                         <p class="whitespace-pre-line">{{ $contenido->cuerpo }}</p>
                                     @endif
                                 </div>
