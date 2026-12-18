@@ -112,15 +112,17 @@
 
             {{-- Acción principal --}}
             @if ($registroDiario)
-                <div>
+                {{-- El registro del día no incluye las tomas a demanda ni las extra: si las hay, el botón abre el selector,
+                     que lleva al registro del día como primera opción. --}}
+                @if ($a_demanda->isNotEmpty() || $repetibles->isNotEmpty() || $proximas->isNotEmpty())
+                    <button type="button" class="btn-primario min-h-16 w-full text-lg shadow-card" @click="modal = 'elegir'">
+                        <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
+                    </button>
+                @else
                     <a href="{{ route('paciente.registro-diario') }}" class="btn-primario min-h-16 w-full text-lg shadow-card">
                         <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
                     </a>
-                    {{-- El listado del día no incluye las tomas a demanda ni las extra. --}}
-                    @if ($a_demanda->isNotEmpty() || $repetibles->isNotEmpty() || $proximas->isNotEmpty())
-                        <button type="button" class="btn-texto mt-1 w-full justify-center" @click="modal = 'elegir'">{{ __('Registrar una toma extra o a demanda') }}</button>
-                    @endif
-                </div>
+                @endif
             @else
                 <button type="button" class="btn-primario min-h-16 w-full text-lg shadow-card" @click="registrar()">
                     <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
@@ -266,14 +268,21 @@
                         <h2 id="titulo-elegir" class="text-xl font-bold">{{ __('¿Qué toma quieres registrar?') }}</h2>
                         <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="cerrar()" aria-label="{{ __('Cerrar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
                     </div>
-                    <ul class="mt-4 space-y-2" x-show="candidatas.length">
-                        <template x-for="id in candidatas" :key="id">
-                            <li><button type="button" class="opcion" @click="abrir(id)">
-                                <span><span x-text="tomas[id].nombre"></span> <span class="font-normal text-muted" x-text="'· ' + tomas[id].dosis"></span></span>
-                                <span class="tnum" x-text="tomas[id].hora"></span>
-                            </button></li>
-                        </template>
-                    </ul>
+                    @if ($registroDiario)
+                        <a href="{{ route('paciente.registro-diario') }}" class="opcion mt-4">
+                            <span>{{ __('Registrar las tomas de hoy') }}</span>
+                            <x-lucide-chevron-right class="size-5 text-muted" aria-hidden="true" />
+                        </a>
+                    @else
+                        <ul class="mt-4 space-y-2" x-show="candidatas.length">
+                            <template x-for="id in candidatas" :key="id">
+                                <li><button type="button" class="opcion" @click="abrir(id)">
+                                    <span><span x-text="tomas[id].nombre"></span> <span class="font-normal text-muted" x-text="'· ' + tomas[id].dosis"></span></span>
+                                    <span class="tnum" x-text="tomas[id].hora"></span>
+                                </button></li>
+                            </template>
+                        </ul>
+                    @endif
                     @if ($a_demanda->isNotEmpty())
                         {{-- A demanda: un toque registra la toma ahora --}}
                         <ul class="mt-2 space-y-2">
