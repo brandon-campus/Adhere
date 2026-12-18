@@ -148,7 +148,6 @@
     "En cada toma": "A cada presa",
     "En iPhone, los avisos se activan después de abrir Adhere desde la pantalla de inicio.": "A l’iPhone, els avisos s’activen després d’obrir Adhere des de la pantalla d’inici.",
     "Enfermedad": "Malaltia",
-    "Entiende tu tratamiento y resuelve tus dudas para mejorar tu salud": "Entén el teu tractament i resol els teus dubtes per millorar la teva salut",
     "Entrar": "Entra",
     "Escribe el código que te dio tu profesional sanitario.": "Escriu el codi que et va donar el teu professional sanitari.",
     "Escribe el nombre del suplemento.": "Escriu el nom del suplement.",
@@ -332,7 +331,6 @@
     "Se guarda solo en este dispositivo.": "Només es desa en aquest dispositiu.",
     "Se guardan cifradas y solo las ve el equipo sanitario.": "Es desen xifrades i només les veu l’equip sanitari.",
     "Selecciona al menos una enfermedad.": "Selecciona almenys una malaltia.",
-    "Selecciona al menos una.": "Selecciona’n almenys una.",
     "semanas": "setmanes",
     "Semanas": "Setmanes",
     "Se suspenderá (se conserva su historial):": "Se suspendrà (se’n conserva l’historial):",
@@ -364,7 +362,6 @@
     "Te avisamos cuando se estén terminando.": "T’avisem quan s’estiguin acabant.",
     "Te ayudamos a resolver tus dudas": "T’ajudem a resoldre els teus dubtes",
     "Te explicamos tu enfermedad y tu tratamiento": "T’expliquem la teva malaltia i el teu tractament",
-    "Te lo entrega tu profesional sanitario. Ejemplo: PAC-TGN-001": "Te’l dona el teu professional sanitari. Exemple: PAC-TGN-001",
     "Te queda :count toma de hoy por registrar.|Te quedan :count tomas de hoy por registrar.": "Et queda :count presa d’avui per registrar.|Et queden :count preses d’avui per registrar.",
     "Teléfono": "Telèfon",
     "Tendencia": "Tendència",
@@ -677,5 +674,7 @@
     "¿Eliminar medicamento?": "Eliminar el medicament?",
     "Sí, eliminar": "Sí, elimina",
     "Otras personas con medicación similar": "Altres persones amb una medicació similar",
-    "Fuente: :fuente": "Font: :fuente"
+    "Fuente: :fuente": "Font: :fuente",
+    "Te lo entrega tu profesional sanitario.": "Te’l dona el teu professional sanitari.",
+    "al menos una": "almenys una"
 }

@@ -148,7 +148,6 @@
     "En cada toma": "At every dose",
     "En iPhone, los avisos se activan después de abrir Adhere desde la pantalla de inicio.": "On iPhone, reminders can be turned on after opening Adhere from the home screen.",
     "Enfermedad": "Condition",
-    "Entiende tu tratamiento y resuelve tus dudas para mejorar tu salud": "Understand your treatment and get answers to improve your health",
     "Entrar": "Sign in",
     "Escribe el código que te dio tu profesional sanitario.": "Enter the code your healthcare professional gave you.",
     "Escribe el nombre del suplemento.": "Enter the name of the supplement.",
@@ -332,7 +331,6 @@
     "Se guarda solo en este dispositivo.": "Saved only on this device.",
     "Se guardan cifradas y solo las ve el equipo sanitario.": "Stored encrypted and visible only to the care team.",
     "Selecciona al menos una enfermedad.": "Select at least one condition.",
-    "Selecciona al menos una.": "Select at least one.",
     "semanas": "weeks",
     "Semanas": "Weeks",
     "Se suspenderá (se conserva su historial):": "To be stopped (its history is kept):",
@@ -364,7 +362,6 @@
     "Te avisamos cuando se estén terminando.": "We’ll let you know when you are running low.",
     "Te ayudamos a resolver tus dudas": "We help answer your questions",
     "Te explicamos tu enfermedad y tu tratamiento": "We explain your condition and your treatment",
-    "Te lo entrega tu profesional sanitario. Ejemplo: PAC-TGN-001": "Your healthcare professional gives it to you. Example: PAC-TGN-001",
     "Te queda :count toma de hoy por registrar.|Te quedan :count tomas de hoy por registrar.": "You have :count dose left to record today.|You have :count doses left to record today.",
     "Teléfono": "Phone",
     "Tendencia": "Trend",
@@ -677,5 +674,7 @@
     "¿Eliminar medicamento?": "Delete medication?",
     "Sí, eliminar": "Yes, delete",
     "Otras personas con medicación similar": "Other people on similar medication",
-    "Fuente: :fuente": "Source: :fuente"
+    "Fuente: :fuente": "Source: :fuente",
+    "Te lo entrega tu profesional sanitario.": "Your healthcare professional gives it to you.",
+    "al menos una": "at least one"
 }

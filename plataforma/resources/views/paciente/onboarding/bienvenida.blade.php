@@ -3,7 +3,6 @@
         {{-- El imagotipo ya lleva escrito "ADHERE": el título queda para lectores de pantalla. --}}
         <x-marca.logo variante="imagotipo-fondo" class="size-36" />
         <h1 class="sr-only">Adhere</h1>
-        <p class="mt-2 max-w-72 text-muted">{{ __('Entiende tu tratamiento y resuelve tus dudas para mejorar tu salud') }}</p>
     </div>
 
     <ul class="mt-10 space-y-3">
