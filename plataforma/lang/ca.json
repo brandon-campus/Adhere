@@ -180,7 +180,6 @@
     "Guardar nota": "Desa la nota",
     "Hacerlo más tarde": "Fer-ho més tard",
     "Hasta": "Fins al",
-    "Has tomado :tomadas de :total tomas.": "Has pres :tomadas de :total preses.",
     "He leído la política de privacidad de Adhere y otorgo mi consentimiento explícito para el tratamiento de mis datos conforme a lo indicado.": "He llegit la política de privadesa d’Adhere i atorgo el meu consentiment explícit per al tractament de les meves dades conforme al que s’hi indica.",
     "He olvidado una toma": "He oblidat una presa",
     "Hemos actualizado la política de privacidad": "Hem actualitzat la política de privadesa",
@@ -368,7 +367,6 @@
     "Todas": "Totes",
     "Todavía falta mucho para esta toma.": "Encara falta molt per a aquesta presa.",
     "Todavía no hay intervenciones registradas.": "Encara no hi ha intervencions registrades.",
-    "Todavía no hay tomas registradas este mes.": "Encara no hi ha preses registrades aquest mes.",
     "Todavía no toca. Márcala solo si ya la has tomado.": "Encara no toca. Marca-la només si ja l’has pres.",
     "Todos": "Tots",
     "todos los días": "cada dia",
@@ -471,7 +469,6 @@
     "Las notificaciones están bloqueadas en este navegador. Actívalas en los ajustes del navegador para Adhere.": "Les notificacions estan bloquejades en aquest navegador. Activa-les a la configuració del navegador per a Adhere.",
     "Aceptar": "Acceptar",
     "Ahora no": "Ara no",
-    "Tu adherencia de este mes": "La teva adherència d'aquest mes",
     "¿Para qué sirve :medicamento?": "Per a què serveix :medicamento?",
     "¿Qué pasa si no la tomo?": "Què passa si no la prenc?",
     "¿Qué pasa si no tomo :medicamento?": "Què passa si no prenc :medicamento?",
@@ -675,5 +672,6 @@
     "Fuente: :fuente": "Font: :fuente",
     "Te lo entrega tu profesional sanitario.": "Te’l dona el teu professional sanitari.",
     "al menos una": "almenys una",
-    "¿Cómo prefieres que te llamemos?": "Com prefereixes que et diguem?"
+    "¿Cómo prefieres que te llamemos?": "Com prefereixes que et diguem?",
+    "Tú": "Tu"
 }

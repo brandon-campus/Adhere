@@ -129,67 +129,52 @@
 
             {{-- Adherencia del mes: anillo --}}
             <section class="card p-5 lg:sticky lg:top-10 lg:col-start-2! lg:row-span-6 lg:row-start-1" aria-labelledby="titulo-adherencia">
-                <h2 id="titulo-adherencia" class="sr-only">{{ __('Tu adherencia este mes') }}</h2>
                 @php
-                    $sinDatos = $adherencia_mes['porcentaje'] === null;
-                    // Con la cifra del grupo, los dos anillos van uno al lado del otro y más pequeños.
+                    // Cifra fija del grupo (Configuración): si es 0, solo se ve el anillo propio.
                     $conGrupo = $adherenciaOtras > 0;
-                    $tamano = $conGrupo ? 'size-36' : 'size-44';
+                    // El propio manda: el del grupo va más pequeño y atenuado.
+                    $anillos = [['etiqueta' => $conGrupo ? __('Tú') : null, 'porcentaje' => $adherencia_mes['porcentaje'], 'propio' => true]];
+                    if ($conGrupo) {
+                        $anillos[] = ['etiqueta' => __('Otras personas con medicación similar'), 'porcentaje' => $adherenciaOtras, 'propio' => false];
+                    }
                 @endphp
-                <div class="{{ $conGrupo ? 'grid grid-cols-2 items-start gap-3' : '' }}">
-                    <div class="flex flex-col items-center">
-                        <div class="relative {{ $tamano }}">
-                            <svg viewBox="0 0 120 120" class="{{ $tamano }} -rotate-90" aria-hidden="true">
-                                <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF2" stroke-width="12"/>
-                                @unless ($sinDatos)
-                                    <circle cx="60" cy="60" r="52" fill="none" stroke="#4FA82B" stroke-width="12" stroke-linecap="round"
-                                            stroke-dasharray="{{ round($adherencia_mes['porcentaje'] / 100 * 326.7, 1) }} 326.7"/>
-                                @endunless
-                            </svg>
-                            <div class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-                                @unless ($conGrupo)
-                                    <span class="text-[0.7rem] leading-tight font-semibold tracking-wide text-muted uppercase">{{ __('Tu adherencia de este mes') }}</span>
-                                @endunless
-                                @if ($sinDatos)
-                                    <span class="mt-1 font-display {{ $conGrupo ? 'text-base' : 'text-xl' }} font-bold text-muted">{{ __('Sin datos') }}</span>
-                                @else
-                                    <span class="tnum mt-0.5 font-display {{ $conGrupo ? 'text-3xl' : 'text-4xl' }} font-bold text-navy">{{ $adherencia_mes['porcentaje'] }}%</span>
-                                @endif
-                            </div>
-                        </div>
-                        @if ($conGrupo)
-                            <p class="mt-2 text-center text-sm leading-tight font-semibold text-muted">{{ __('Tu adherencia de este mes') }}</p>
-                        @endif
-                        <p class="mt-3 text-center text-muted">
-                            @if ($sinDatos)
-                                {{ __('Todavía no hay tomas registradas este mes.') }}
-                            @else
-                                {!! __('Has tomado :tomadas de :total tomas.', [
-                                    'tomadas' => '<span class="tnum font-semibold text-texto">'.$adherencia_mes['tomadas'].'</span>',
-                                    'total' => '<span class="tnum font-semibold text-texto">'.$adherencia_mes['total'].'</span>',
-                                ]) !!}
-                            @endif
-                        </p>
-                        <a href="{{ route('paciente.adherencia') }}" wire:navigate class="btn-texto mt-1">{{ __('Ver gráfico mensual') }}<x-lucide-chevron-right class="size-4" aria-hidden="true" /></a>
-                    </div>
+                <h2 id="titulo-adherencia" class="text-center text-lg font-bold">{{ __('Tu adherencia este mes') }}</h2>
 
-                    {{-- Cifra fija que indica la clienta (Configuración): no sale de los datos de la app. Mismo verde que el anillo propio. --}}
-                    @if ($conGrupo)
-                        <div class="flex flex-col items-center">
-                            <div class="relative {{ $tamano }}">
-                                <svg viewBox="0 0 120 120" class="{{ $tamano }} -rotate-90" aria-hidden="true">
-                                    <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF2" stroke-width="12"/>
-                                    <circle cx="60" cy="60" r="52" fill="none" stroke="#4FA82B" stroke-width="12" stroke-linecap="round"
-                                            stroke-dasharray="{{ round($adherenciaOtras / 100 * 326.7, 1) }} 326.7"/>
+                <div class="mt-4 grid items-center gap-3 {{ $conGrupo ? 'grid-cols-2' : 'grid-cols-1' }}">
+                    @foreach ($anillos as $anillo)
+                        <figure class="flex flex-col items-center {{ $anillo['propio'] ? '' : 'opacity-55' }}">
+                            <div class="relative {{ ! $conGrupo ? 'size-40' : ($anillo['propio'] ? 'size-36' : 'size-24') }}">
+                                <svg viewBox="0 0 120 120" class="size-full -rotate-90" aria-hidden="true">
+                                    <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF2" stroke-width="11"/>
+                                    @if ($anillo['porcentaje'] !== null)
+                                        <circle cx="60" cy="60" r="52" fill="none" stroke="#4FA82B" stroke-width="11" stroke-linecap="round"
+                                                stroke-dasharray="{{ round($anillo['porcentaje'] / 100 * 326.7, 1) }} 326.7"/>
+                                    @endif
                                 </svg>
-                                <span class="tnum absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-navy">{{ $adherenciaOtras }}%</span>
+                                <span class="absolute inset-0 flex items-center justify-center">
+                                    @if ($anillo['porcentaje'] === null)
+                                        <span class="font-display text-base font-bold text-muted">{{ __('Sin datos') }}</span>
+                                    @else
+                                        <span class="tnum font-display {{ $anillo['propio'] ? 'text-4xl' : 'text-xl' }} font-bold text-navy">{{ $anillo['porcentaje'] }}%</span>
+                                    @endif
+                                </span>
                             </div>
-                            <h2 class="mt-2 text-center font-sans text-sm leading-tight font-semibold text-muted">{{ __('Otras personas con medicación similar') }}</h2>
-                            @if ($fuenteOtras)
-                                <p class="mt-1 text-center text-sm text-muted">{{ __('Fuente: :fuente', ['fuente' => $fuenteOtras]) }}</p>
+                            @if ($anillo['etiqueta'])
+                                <figcaption class="mt-2 max-w-36 text-center leading-snug {{ $anillo['propio'] ? 'font-bold text-navy' : 'text-xs font-semibold text-muted' }}">{{ $anillo['etiqueta'] }}</figcaption>
                             @endif
-                        </div>
-                    @endif
+                        </figure>
+                    @endforeach
+                </div>
+
+                @if ($conGrupo && $fuenteOtras)
+                    <p class="mt-3 text-center text-xs text-muted">{{ __('Fuente: :fuente', ['fuente' => $fuenteOtras]) }}</p>
+                @endif
+
+                {{-- Botón secundario pequeño: no compite con "Registrar toma" --}}
+                <div class="mt-4 flex justify-center">
+                    <a href="{{ route('paciente.adherencia') }}" wire:navigate class="btn-secundario min-h-10 gap-1.5 rounded-full px-4 text-sm">
+                        <x-lucide-chart-column class="size-4" aria-hidden="true" />{{ __('Ver gráfico mensual') }}
+                    </a>
                 </div>
             </section>
 

@@ -180,7 +180,6 @@
     "Guardar nota": "Save note",
     "Hacerlo más tarde": "Do it later",
     "Hasta": "Until",
-    "Has tomado :tomadas de :total tomas.": "You have taken :tomadas of :total doses.",
     "He leído la política de privacidad de Adhere y otorgo mi consentimiento explícito para el tratamiento de mis datos conforme a lo indicado.": "I have read Adhere’s privacy policy and give my explicit consent to the processing of my data as described.",
     "He olvidado una toma": "I missed a dose",
     "Hemos actualizado la política de privacidad": "We have updated the privacy policy",
@@ -368,7 +367,6 @@
     "Todas": "All",
     "Todavía falta mucho para esta toma.": "It is still too early for this dose.",
     "Todavía no hay intervenciones registradas.": "No interventions recorded yet.",
-    "Todavía no hay tomas registradas este mes.": "No doses recorded yet this month.",
     "Todavía no toca. Márcala solo si ya la has tomado.": "Not due yet. Tick it only if you have already taken it.",
     "Todos": "All",
     "todos los días": "every day",
@@ -471,7 +469,6 @@
     "Las notificaciones están bloqueadas en este navegador. Actívalas en los ajustes del navegador para Adhere.": "Notifications are blocked in this browser. Turn them on for Adhere in your browser settings.",
     "Aceptar": "Accept",
     "Ahora no": "Not now",
-    "Tu adherencia de este mes": "Your adherence this month",
     "¿Para qué sirve :medicamento?": "What is :medicamento for?",
     "¿Qué pasa si no la tomo?": "What if I don’t take it?",
     "¿Qué pasa si no tomo :medicamento?": "What happens if I don’t take :medicamento?",
@@ -675,5 +672,6 @@
     "Fuente: :fuente": "Source: :fuente",
     "Te lo entrega tu profesional sanitario.": "Your healthcare professional gives it to you.",
     "al menos una": "at least one",
-    "¿Cómo prefieres que te llamemos?": "What would you like us to call you?"
+    "¿Cómo prefieres que te llamemos?": "What would you like us to call you?",
+    "Tú": "You"
 }
