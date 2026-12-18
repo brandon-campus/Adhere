@@ -52,7 +52,7 @@ it('shows the figure for other people with similar medication, unless the admin 
     $paciente = Tratamiento::factory()->create()->paciente;
     $cliente = comoPaciente($paciente);
 
-    $cliente->get(route('paciente.inicio'))->assertSeeInOrder([__('Otras personas con medicación similar'), '90%']);
+    $cliente->get(route('paciente.inicio'))->assertSeeInOrder(['90%', __('Otras personas con medicación similar')]);
 
     app(Ajustes::class)->set('fuente_otras_personas', '[DEMO] Estudio de ejemplo');
     app(Ajustes::class)->olvidar();
