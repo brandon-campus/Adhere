@@ -4,12 +4,12 @@
             <x-lucide-arrow-left class="size-5" aria-hidden="true" />{{ __('Volver a pacientes') }}
         </a>
 
-        <div class="mt-3 rounded-[1.75rem] bg-white p-9 shadow-card">
+        <div class="group mt-3 rounded-[1.75rem] bg-white p-9 shadow-card">
             <p class="font-mono text-base font-bold text-[#475569]">{{ $paciente->codigo }}</p>
-            <h1 class="mt-1 font-display text-3xl leading-tight font-bold text-[#0B1220]">{{ __('Tratamiento indicado') }}</h1>
-            <p class="mt-2 text-[#475569]">{{ __('El paciente lo verá ya cargado al registrarse con su código y solo podrá elegir las horas. Si añade otro medicamento, lo verás en su ficha.') }}</p>
+            <h1 class="mt-1 group-has-[[data-revisando]]:sr-only font-display text-3xl leading-tight font-bold text-[#0B1220]">{{ __('Tratamiento indicado') }}</h1>
+            <p class="mt-2 group-has-[[data-revisando]]:hidden text-[#475569]">{{ __('El paciente lo verá ya cargado al registrarse con su código y solo podrá elegir las horas. Si añade otro medicamento, lo verás en su ficha.') }}</p>
 
-            <form method="POST" action="{{ route('clinico.pacientes.tratamiento.update', $paciente) }}" class="mt-8 space-y-8" novalidate
+            <form method="POST" action="{{ route('clinico.pacientes.tratamiento.update', $paciente) }}" class="mt-8 space-y-8 group-has-[[data-revisando]]:mt-1" novalidate
                   x-data="tratamientoIndicado({
                       farmacos: @js($farmacos),
                       iniciales: @js(old('tratamientos') ?? $iniciales),
@@ -19,7 +19,7 @@
                 @csrf
                 @method('PUT')
 
-                <x-tratamientos.resumen />
+                <x-tratamientos.resumen :enfermedades="$enfermedades->pluck('nombre', 'id')" />
 
                 <div x-show="!revisando" class="space-y-8">
                 <fieldset>

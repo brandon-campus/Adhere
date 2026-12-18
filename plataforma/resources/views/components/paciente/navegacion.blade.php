@@ -67,12 +67,16 @@
                 <span class="codigo-paciente block text-sm text-white/70">{{ $paciente->codigo }}</span>
             </span>
         </div>
-        <form method="POST" action="{{ route('paciente.logout') }}" class="mt-2" x-data
-              @submit="confirm(@js(__('¿Cerrar sesión? Para volver a entrar necesitarás tu código y tu PIN.'))) || $event.preventDefault()">
-            @csrf
-            <button type="submit" class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-medium text-white/80 hover:bg-white/10 hover:text-white">
-                <x-lucide-log-out class="size-5 shrink-0" aria-hidden="true" />{{ __('Cerrar sesión') }}
-            </button>
-        </form>
+        <button type="submit" form="form-salir" class="mt-2 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-medium text-white/80 hover:bg-white/10 hover:text-white">
+            <x-lucide-log-out class="size-5 shrink-0" aria-hidden="true" />{{ __('Cerrar sesión') }}
+        </button>
     @endif
 </nav>
+
+@if ($paciente)
+    {{-- Lo envían los botones con form="form-salir" (barra lateral y Perfil), tras confirmarlo. --}}
+    <form id="form-salir" method="POST" action="{{ route('paciente.logout') }}" class="hidden"
+          x-data @submit.prevent="$dispatch('confirmar', { form: $el, titulo: @js(__('¿Cerrar sesión?')), texto: @js(__('Para volver a entrar necesitarás tu código y tu PIN.')), boton: @js(__('Sí, cerrar sesión')) })">
+        @csrf
+    </form>
+@endif

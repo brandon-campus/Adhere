@@ -65,6 +65,7 @@
         </div>
     @endif
 
+    <x-dialogo-confirmacion />
     @livewireScripts
     <script>
         if ('serviceWorker' in navigator) {

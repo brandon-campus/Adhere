@@ -8,6 +8,7 @@ use App\Enums\FormaFarmaceutica;
 use App\Enums\OrigenToma;
 use App\Enums\Profesion;
 use App\Enums\Rol;
+use App\Enums\TipoDocumentoLegal;
 use App\Models\AvisoLegal;
 use App\Models\Barrera;
 use App\Models\Centro;
@@ -81,7 +82,7 @@ class PacientesDemoSeeder extends Seeder
 
         $enfermedades = Enfermedad::query()->pluck('id', 'slug');
         $barreras = Barrera::query()->pluck('id', 'slug');
-        $aviso = AvisoLegal::vigente();
+        $aviso = AvisoLegal::vigente(TipoDocumentoLegal::Privacidad);
         $inicio = now()->subDays(self::DIAS_HISTORIAL)->startOfDay();
 
         foreach (self::PERFILES as $perfil) {

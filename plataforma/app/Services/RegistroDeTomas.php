@@ -23,11 +23,12 @@ class RegistroDeTomas
      * Marca la toma como tomada y descuenta el inventario.
      *
      * Si esa toma ya estaba tomada y el paciente lo confirma, registra una toma extra (p. ej. analgésicos).
+     * Con `adelantada`, el paciente confirmó registrar ya su próxima toma de otro día.
      *
      * @throws TomaDuplicadaException si la toma ya está tomada o si registró el mismo medicamento hace menos de la ventana configurada
      * @throws TomaNoRegistrableException
      */
-    public function marcarTomada(Toma $toma, Paciente $paciente, OrigenToma $origen = OrigenToma::App, bool $confirmarDuplicado = false): void
+    public function marcarTomada(Toma $toma, Paciente $paciente, OrigenToma $origen = OrigenToma::App, bool $confirmarDuplicado = false, bool $adelantada = false): void
     {
         if ($toma->estado === EstadoToma::Tomada && ! $toma->extra && ! $toma->a_demanda) {
             if (! $confirmarDuplicado) {
@@ -39,7 +40,7 @@ class RegistroDeTomas
             return;
         }
 
-        $this->asegurarRegistrable($toma);
+        $this->asegurarRegistrable($toma, $adelantada);
 
         if (! $confirmarDuplicado && ($reciente = $this->tomaReciente($toma)) !== null) {
             throw new TomaDuplicadaException($reciente);
@@ -166,19 +167,34 @@ class RegistroDeTomas
     /**
      * Se registran tomas sin respuesta (pendientes o vencidas) a cualquier hora: la hora programada es para la
      * alarma, no para impedir el registro (pedido de la clienta, 27/11). Lejos de esa hora, la app pide
-     * confirmación sin bloquear. Solo se rechazan las tomas de días siguientes.
+     * confirmación sin bloquear. Una toma de días siguientes solo se registra si el paciente lo confirma
+     * (`adelantada`) y es la próxima de ese medicamento: así no se adelantan varios días.
      *
      * @throws TomaNoRegistrableException
      */
-    public function asegurarRegistrable(Toma $toma): void
+    public function asegurarRegistrable(Toma $toma, bool $adelantada = false): void
     {
         if (! $toma->sinRespuesta()) {
             throw new TomaNoRegistrableException(__('Esta toma ya está registrada.'));
         }
 
-        if ($toma->programada_para->greaterThan(today()->endOfDay())) {
+        if ($toma->programada_para->greaterThan(today()->endOfDay()) && (! $adelantada || ! $this->esLaProxima($toma))) {
             throw new TomaNoRegistrableException(__('Esta toma es de otro día.'));
         }
+    }
+
+    /**
+     * Si es la primera toma sin registrar que queda de su medicamento.
+     */
+    private function esLaProxima(Toma $toma): bool
+    {
+        $primera = $toma->tratamiento->tomas()
+            ->where('estado', EstadoToma::Pendiente)
+            ->where('extra', false)
+            ->where('programada_para', '>', now())
+            ->min('programada_para');
+
+        return $primera !== null && $toma->programada_para->equalTo($primera);
     }
 
     /**

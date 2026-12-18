@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EstadoPaciente;
 use App\Enums\FormaFarmaceutica;
 use App\Models\Centro;
 use App\Models\Enfermedad;
@@ -36,7 +37,7 @@ it('sends the doctor to fill in the treatment when they choose to load it', func
         ->assertRedirect(route('clinico.pacientes.tratamiento.edit', 'PAC-TGN-200'));
 
     actingAs($this->medico)->post(route('clinico.pacientes.store'), ['codigo' => 'PAC-TGN-201', 'carga' => 'paciente'])
-        ->assertRedirect(route('clinico.pacientes.index'));
+        ->assertRedirect(route('clinico.pacientes.anadido', 'PAC-TGN-201'));
 });
 
 it('saves the diseases and a morning-afternoon-night 1-0-1 schedule for the patient to confirm', function () {
@@ -46,11 +47,7 @@ it('saves the diseases and a morning-afternoon-night 1-0-1 schedule for the pati
     actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
         'enfermedades' => [$enfermedad->id],
         'tratamientos' => [medicamentoIndicado($farmaco, ['duracion_unidad' => 'meses', 'duracion_valor' => 3])],
-    ])->assertRedirect(route('clinico.pacientes.index'));
-
-    // Al volver al listado se ofrece imprimir o compartir el código.
-    actingAs($this->medico)->get(route('clinico.pacientes.index'))
-        ->assertSee(route('clinico.impresion.registro-paciente', $this->paciente), false);
+    ])->assertRedirect(route('clinico.pacientes.anadido', $this->paciente));
 
     $tratamiento = $this->paciente->tratamientos()->sole();
 
@@ -66,6 +63,46 @@ it('saves the diseases and a morning-afternoon-night 1-0-1 schedule for the pati
         ->and($tratamiento->pauta_propuesta)->not->toHaveKey('horas');
 
     actingAs($this->medico)->get(route('clinico.pacientes.show', $this->paciente))->assertSee('1-0-1');
+});
+
+it('shows the patient added screen with the credentials and the treatment summary', function () {
+    $enfermedad = Enfermedad::factory()->create(['nombre' => '[DEMO] Hipertensión']);
+    $farmaco = Farmaco::factory()->create(['nombre_comercial' => '[DEMO] Enalapril']);
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), [
+        'enfermedades' => [$enfermedad->id],
+        'tratamientos' => [medicamentoIndicado($farmaco)],
+    ]);
+
+    actingAs($this->medico)->get(route('clinico.pacientes.anadido', $this->paciente))
+        ->assertOk()
+        ->assertSee(__('Paciente añadido'))
+        ->assertSee('PAC-TGN-100')
+        ->assertSee(route('paciente.bienvenida'))
+        ->assertSee(route('clinico.impresion.registro-paciente', $this->paciente), false)
+        ->assertSee(__('Copiar'))
+        ->assertSee(__('Compartir'))
+        ->assertSee('[DEMO] Hipertensión')
+        ->assertViewHas('iniciales', fn ($iniciales) => $iniciales->sole()['nombre'] === '[DEMO] Enalapril'
+            && $iniciales->sole()['concentracion'] === '20 mg'
+            && $iniciales->sole()['momentos'] == ['manana' => 1, 'tarde' => 0, 'noche' => 1]);
+});
+
+it('says the treatment was saved when the doctor edits an existing indication', function () {
+    $farmaco = Farmaco::factory()->create();
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), ['tratamientos' => [medicamentoIndicado($farmaco)]]);
+
+    actingAs($this->medico)->put(route('clinico.pacientes.tratamiento.update', $this->paciente), ['tratamientos' => [medicamentoIndicado($farmaco)]])
+        ->assertSessionHas('tratamiento_actualizado', true);
+});
+
+it('sends to the patient record once the patient has signed up, and hides it from other doctors', function () {
+    $otro = User::factory()->medico()->for($this->centro)->create();
+    actingAs($otro)->get(route('clinico.pacientes.anadido', $this->paciente))->assertForbidden();
+
+    $this->paciente->update(['estado' => EstadoPaciente::Activo]);
+    actingAs($this->medico)->get(route('clinico.pacientes.anadido', $this->paciente))
+        ->assertRedirect(route('clinico.pacientes.show', $this->paciente));
 });
 
 it('accepts half units and requires at least one dose in the day', function () {

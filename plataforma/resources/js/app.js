@@ -206,6 +206,11 @@ const editorTratamientos = ({ farmacos, iniciales, enfermedades, alMenosUno = tr
         return MOMENTOS.filter((m) => unidades(tratamiento.momentos?.[m]) > 0);
     },
 
+    /** Unidades de un momento como número (0 si no toma). */
+    unidadesDe(tratamiento, momento) {
+        return unidades(tratamiento.momentos?.[momento]);
+    },
+
     /** "Enalapril 20 mg" */
     nombreConDosis(tratamiento) {
         return `${this.farmaco(tratamiento.farmaco_id)?.nombre || tratamiento.nombre} ${tratamiento.concentracion}`.trim();
@@ -230,7 +235,8 @@ const editorTratamientos = ({ farmacos, iniciales, enfermedades, alMenosUno = tr
     elegir(tratamiento, farmaco) {
         tratamiento.farmaco_id = farmaco.id;
         tratamiento.unidad = farmaco.unidades?.[0] || tratamiento.unidad;
-        tratamiento.concentracion = farmaco.concentracion || '';
+        // El profesional escribe la dosis: no se propone la de la biblioteca, para que no quede una sin revisar.
+        tratamiento.concentracion = porMomentos ? '' : farmaco.concentracion || '';
         tratamiento.forma_farmaceutica = FORMA_POR_UNIDAD[tratamiento.unidad] || '';
         tratamiento.nombre_comercial = '';
         tratamiento.q = '';
@@ -315,10 +321,10 @@ document.addEventListener('alpine:init', () => {
 
     /**
      * Panel clínico: nombre del paciente anotado por el profesional SOLO en este navegador.
-     * El servidor nunca conoce el nombre (PRD §4.1); por defecto se muestra el código.
+     * El servidor nunca conoce el nombre (PRD §4.1). Si está anotado se muestra; el ojo lo oculta y deja solo el código.
      */
     window.Alpine.data('nombreLocal', (codigo) => ({
-        visible: false,
+        visible: Boolean(leerNombres()[codigo]),
         editando: false,
         nombre: leerNombres()[codigo] || '',
         get mostrarNombre() {
@@ -337,6 +343,7 @@ document.addEventListener('alpine:init', () => {
                 // Sin almacenamiento: el nombre solo se ve hasta recargar.
             }
             this.editando = false;
+            this.visible = this.nombre.trim() !== '';
         },
     }));
 
@@ -391,28 +398,27 @@ document.addEventListener('alpine:init', () => {
      * solo en este navegador al confirmar (el campo no tiene `name`, así que nunca se envía).
      */
     /**
-     * Panel clínico: compartir el código de registro de un paciente. En móviles usa el menú de compartir del
-     * sistema (Web Share API); en escritorio copia el mensaje para pegarlo en WhatsApp o en un correo.
+     * Panel clínico: entregar el código de registro de un paciente. "Copiar" copia el mensaje para pegarlo en WhatsApp
+     * o en un correo; "Compartir" abre el menú de compartir del sistema (Web Share API) si el navegador lo tiene.
      */
     window.Alpine.data('compartirRegistro', ({ titulo, texto }) => ({
         titulo,
         texto,
         copiado: false,
         error: false,
-        puedeCompartir: typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches,
+        puedeCompartir: typeof navigator.share === 'function',
 
         async compartir() {
+            try {
+                await navigator.share({ title: this.titulo, text: this.texto });
+            } catch (e) {
+                if (e?.name !== 'AbortError') await this.copiar();
+            }
+        },
+
+        async copiar() {
             this.copiado = false;
             this.error = false;
-
-            if (this.puedeCompartir) {
-                try {
-                    await navigator.share({ title: this.titulo, text: this.texto });
-                    return;
-                } catch (e) {
-                    if (e?.name === 'AbortError') return;
-                }
-            }
 
             try {
                 await navigator.clipboard.writeText(this.texto);

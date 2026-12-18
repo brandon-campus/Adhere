@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\TipoDocumentoLegal;
 use App\Models\AvisoLegal;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,6 +19,7 @@ class AvisoLegalFactory extends Factory
     public function definition(): array
     {
         return [
+            'tipo' => TipoDocumentoLegal::Privacidad,
             'version' => fake()->unique()->numerify('v#.#.#'),
             'contenido' => ['es' => '[DEMO] '.fake()->paragraph()],
             'publicado_at' => now(),

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DimensionOms;
 use App\Enums\MenuBarrera;
+use App\Enums\TipoNoAdherencia;
 use Database\Factories\BarreraFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -16,7 +17,7 @@ use Spatie\Translatable\HasTranslations;
 /**
  * Motivo por el que no se toma la medicación, agrupado por dimensión OMS.
  */
-#[Fillable(['slug', 'codigo', 'nombre', 'dimension_oms', 'texto', 'recomendacion', 'sugerencia_medico', 'menu', 'orden', 'activa'])]
+#[Fillable(['slug', 'codigo', 'nombre', 'dimension_oms', 'tipo_no_adherencia', 'texto', 'recomendacion', 'sugerencia_medico', 'frases_ejemplo', 'palabras_clave', 'menu', 'orden', 'activa'])]
 class Barrera extends Model
 {
     /** @use HasFactory<BarreraFactory> */
@@ -38,6 +39,7 @@ class Barrera extends Model
     {
         return [
             'dimension_oms' => DimensionOms::class,
+            'tipo_no_adherencia' => TipoNoAdherencia::class,
             'menu' => MenuBarrera::class,
             'activa' => 'boolean',
         ];

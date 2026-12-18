@@ -27,8 +27,7 @@
             <div class="flex flex-row-reverse items-center justify-between gap-4">
                 @if ($paciente->estado === \App\Enums\EstadoPaciente::Activo)
                     @can('update', $paciente)
-                        <form method="POST" action="{{ route('clinico.pacientes.pin.restablecer', $paciente) }}" x-data
-                              @submit="confirm(@js(__('¿Restablecer el PIN de :codigo? Se generará un PIN temporal y el móvil vinculado dejará de tener acceso hasta que el paciente vuelva a entrar.', ['codigo' => $paciente->codigo]))) || $event.preventDefault()">
+                        <form method="POST" action="{{ route('clinico.pacientes.pin.restablecer', $paciente) }}" x-data @submit.prevent="$dispatch('confirmar', { form: $el, titulo: @js(__('¿Restablecer el PIN?')), texto: @js(__('¿Restablecer el PIN de :codigo? Se generará un PIN temporal y el móvil vinculado dejará de tener acceso hasta que el paciente vuelva a entrar.', ['codigo' => $paciente->codigo])), boton: @js(__('Sí, restablecer')) })">
                             @csrf
                             <button type="submit" class="btn-secundario min-h-10 text-sm">
                                 <x-lucide-key-round class="size-4" aria-hidden="true" />{{ __('Restablecer PIN') }}
@@ -278,8 +277,7 @@
                                                         <a href="{{ route('clinico.pacientes.medicamentos.edit', [$paciente, $t]) }}" class="btn-secundario min-h-10 text-sm" aria-label="{{ __('Editar :medicamento', ['medicamento' => $nombresMedicamentos[$t->id]]) }}">
                                                             <x-lucide-pencil class="size-4" aria-hidden="true" />{{ __('Editar') }}
                                                         </a>
-                                                        <form method="POST" action="{{ route('clinico.pacientes.medicamentos.destroy', [$paciente, $t]) }}" x-data
-                                                              @submit="if (! confirm(@js(__('¿Eliminar :medicamento del tratamiento? Se conserva su historial y dejan de generarse sus tomas.', ['medicamento' => $nombresMedicamentos[$t->id]])))) $event.preventDefault()">
+                                                        <form method="POST" action="{{ route('clinico.pacientes.medicamentos.destroy', [$paciente, $t]) }}" x-data @submit.prevent="$dispatch('confirmar', { form: $el, titulo: @js(__('¿Eliminar medicamento?')), texto: @js(__('¿Eliminar :medicamento del tratamiento? Se conserva su historial y dejan de generarse sus tomas.', ['medicamento' => $nombresMedicamentos[$t->id]])), boton: @js(__('Sí, eliminar')) })">
                                                             @csrf
                                                             @method('DELETE')
                                                             <button type="submit" class="btn-secundario min-h-10 px-3 text-critico" aria-label="{{ __('Eliminar :medicamento', ['medicamento' => $nombresMedicamentos[$t->id]]) }}" title="{{ __('Eliminar') }}">

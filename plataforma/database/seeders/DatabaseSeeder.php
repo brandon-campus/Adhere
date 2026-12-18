@@ -19,7 +19,9 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             CatalogoDemoSeeder::class,
+            TextosLegalesSeeder::class,
             BarrerasSeeder::class,
+            BarrerasDetalleSeeder::class,
             InformacionClinicaSeeder::class,
         ]);
     }

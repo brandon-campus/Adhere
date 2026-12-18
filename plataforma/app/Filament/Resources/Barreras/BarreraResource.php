@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Barreras;
 
 use App\Enums\DimensionOms;
 use App\Enums\MenuBarrera;
+use App\Enums\TipoNoAdherencia;
 use App\Filament\Resources\Barreras\Pages\CreateBarrera;
 use App\Filament\Resources\Barreras\Pages\EditBarrera;
 use App\Filament\Resources\Barreras\Pages\ListBarreras;
@@ -52,6 +53,10 @@ class BarreraResource extends Resource
                         ->options(self::dimensiones())
                         ->required()
                         ->native(false),
+                    Select::make('tipo_no_adherencia')
+                        ->label('Tipo de no adherencia')
+                        ->options(self::tiposNoAdherencia())
+                        ->native(false),
                     TextInput::make('slug')
                         ->label('Identificador')
                         ->helperText('Sin espacios ni acentos. Se usa en la exportación.')
@@ -91,6 +96,19 @@ class BarreraResource extends Resource
                             ->rows(3),
                     ]),
                 ]),
+            Section::make('Detección en el chat')
+                ->description('Referencia del catálogo de Adhere. No cambia lo que detecta el asistente: sus instrucciones están en n8n.')
+                ->schema([
+                    Textarea::make('frases_ejemplo')
+                        ->label('Ejemplos de frases')
+                        ->rows(3)
+                        ->maxLength(5000),
+                    Textarea::make('palabras_clave')
+                        ->label('Palabras clave')
+                        ->helperText('Separadas por comas.')
+                        ->rows(2)
+                        ->maxLength(5000),
+                ]),
         ]);
     }
 
@@ -120,6 +138,18 @@ class BarreraResource extends Resource
                         DimensionOms::Sistema => 'primary',
                         DimensionOms::Socioeconomica => 'danger',
                     }),
+                TextColumn::make('tipo_no_adherencia')
+                    ->label('Tipo de no adherencia')
+                    ->formatStateUsing(fn (TipoNoAdherencia $state): string => $state->etiqueta())
+                    ->placeholder('—'),
+                TextColumn::make('frases_ejemplo')
+                    ->label('Ejemplos de frases')
+                    ->wrap()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('palabras_clave')
+                    ->label('Palabras clave')
+                    ->wrap()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('menu')
                     ->label('Se ofrece en')
                     ->formatStateUsing(fn (MenuBarrera $state): string => $state->etiqueta())
@@ -140,7 +170,12 @@ class BarreraResource extends Resource
                 SelectFilter::make('menu')
                     ->label('Se ofrece en')
                     ->options(self::menus()),
-                TernaryFilter::make('activa'),
+                SelectFilter::make('tipo_no_adherencia')
+                    ->label('Tipo de no adherencia')
+                    ->options(self::tiposNoAdherencia()),
+                // Las inactivas (entre ellas, el catálogo provisional) se ven quitando este filtro.
+                TernaryFilter::make('activa')
+                    ->default(true),
             ])
             ->recordActions([
                 EditAction::make(),
@@ -153,6 +188,14 @@ class BarreraResource extends Resource
     public static function dimensiones(): array
     {
         return collect(DimensionOms::cases())->mapWithKeys(fn (DimensionOms $dimension): array => [$dimension->value => $dimension->etiqueta()])->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function tiposNoAdherencia(): array
+    {
+        return collect(TipoNoAdherencia::cases())->mapWithKeys(fn (TipoNoAdherencia $tipo): array => [$tipo->value => $tipo->etiqueta()])->all();
     }
 
     /**

@@ -88,10 +88,28 @@ class Configuracion extends Page
                     Section::make('Privacidad')
                         ->icon(Heroicon::OutlinedLockClosed)
                         ->schema([
-                            $this->numero('retencion_meses', 'Plazo de conservación (meses)', 1, 120),
+                            $this->numero('retencion_meses', 'Plazo de conservación (meses)', 1, 120)
+                                ->helperText('Solo informativo: la app no borra datos automáticamente.'),
+                            TextInput::make('hoja_informacion_url')
+                                ->label('Hoja de Información al Participante (enlace al PDF)')
+                                ->helperText('El paciente ve el botón de descarga solo si hay un enlace.')
+                                ->url()
+                                ->nullable(),
                             Toggle::make('telefono_habilitado')
                                 ->label('Pedir teléfono al paciente')
                                 ->helperText('Se guarda cifrado. Desactivado por defecto.'),
+                        ]),
+                    Section::make('Comparación en el Inicio del paciente')
+                        ->description('«Otras personas con medicación similar». Es una cifra fija: la app no la calcula.')
+                        ->icon(Heroicon::OutlinedUsers)
+                        ->schema([
+                            $this->numero('adherencia_otras_personas', 'Porcentaje que se muestra', 0, 100)
+                                ->helperText('Con 0 no se muestra.'),
+                            TextInput::make('fuente_otras_personas')
+                                ->label('Fuente del dato')
+                                ->helperText('Se muestra debajo del porcentaje, igual en todos los idiomas.')
+                                ->maxLength(200)
+                                ->nullable(),
                         ]),
                     Section::make('Ayuda y soporte')
                         ->icon(Heroicon::OutlinedLifebuoy)

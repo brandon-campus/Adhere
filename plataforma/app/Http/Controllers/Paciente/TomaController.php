@@ -35,7 +35,7 @@ class TomaController extends Controller
         $yaTomada = $toma->estado === EstadoToma::Tomada;
 
         try {
-            $registro->marcarTomada($toma, $request->user('paciente'), $origen, confirmarDuplicado: $request->boolean('confirmar'));
+            $registro->marcarTomada($toma, $request->user('paciente'), $origen, confirmarDuplicado: $request->boolean('confirmar'), adelantada: $request->boolean('adelantada'));
         } catch (TomaDuplicadaException $e) {
             return redirect()->route('paciente.inicio')->with('duplicado', ['toma' => $toma->id, 'aviso' => self::avisoYaRegistrada($e->registrada)]);
         } catch (TomaNoRegistrableException $e) {

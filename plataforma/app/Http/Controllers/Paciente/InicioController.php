@@ -27,6 +27,8 @@ class InicioController extends Controller
             // Con un solo aviso al día, "Registrar toma" abre el listado con todas las tomas de hoy.
             'registroDiario' => $paciente->tipo_notificacion === TipoNotificacion::Diaria && $datos['pendientes']->isNotEmpty(),
             'videoTutorial' => $ajustes->get('video_tutorial_url'),
+            'adherenciaOtras' => $ajustes->entero('adherencia_otras_personas'),
+            'fuenteOtras' => $ajustes->get('fuente_otras_personas'),
         ]);
     }
 }

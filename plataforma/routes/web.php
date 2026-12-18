@@ -16,6 +16,7 @@ use App\Http\Controllers\Paciente\EnfermedadController;
 use App\Http\Controllers\Paciente\InicioController;
 use App\Http\Controllers\Paciente\OnboardingController;
 use App\Http\Controllers\Paciente\PerfilController;
+use App\Http\Controllers\Paciente\PrivacidadController;
 use App\Http\Controllers\Paciente\RegistroDiarioController;
 use App\Http\Controllers\Paciente\SesionController as SesionPacienteController;
 use App\Http\Controllers\Paciente\SuplementoController;
@@ -44,9 +45,11 @@ Route::prefix('paciente')->name('paciente.')->middleware('paciente.dispositivo')
         Route::post('iniciar-sesion', [SesionPacienteController::class, 'store'])->name('login.store');
     });
 
-    Route::middleware(['auth:paciente', 'pin.cambiado'])->group(function (): void {
+    Route::middleware(['auth:paciente', 'pin.cambiado', 'politica.aceptada'])->group(function (): void {
         Route::get('cambiar-pin', [CambioPinController::class, 'edit'])->name('pin.edit');
         Route::put('cambiar-pin', [CambioPinController::class, 'update'])->name('pin.update');
+        Route::get('privacidad', [PrivacidadController::class, 'edit'])->name('privacidad.edit');
+        Route::post('privacidad', [PrivacidadController::class, 'update'])->name('privacidad.update');
         Route::get('instalar', [OnboardingController::class, 'instalar'])->name('instalar');
         Route::get('inicio', InicioController::class)->name('inicio');
         Route::post('tomas/{toma}/tomada', [TomaController::class, 'tomada'])->name('tomas.tomada');
@@ -116,6 +119,7 @@ Route::prefix('clinico')->name('clinico.')->group(function (): void {
             Route::patch('alertas/{alerta}/revisar', [AlertaController::class, 'revisar'])->name('alertas.revisar');
             Route::get('pacientes/{paciente:codigo}/tratamiento-indicado', [TratamientoIndicadoController::class, 'edit'])->name('pacientes.tratamiento.edit');
             Route::put('pacientes/{paciente:codigo}/tratamiento-indicado', [TratamientoIndicadoController::class, 'update'])->name('pacientes.tratamiento.update');
+            Route::get('pacientes/{paciente:codigo}/anadido', [TratamientoIndicadoController::class, 'anadido'])->name('pacientes.anadido');
             Route::get('pacientes/{paciente:codigo}/tratamiento', [TratamientoPacienteController::class, 'edit'])->name('pacientes.tratamiento-actual.edit');
             Route::put('pacientes/{paciente:codigo}/tratamiento', [TratamientoPacienteController::class, 'update'])->name('pacientes.tratamiento-actual.update');
             // Tabla de tratamiento de la ficha: un medicamento cada vez.

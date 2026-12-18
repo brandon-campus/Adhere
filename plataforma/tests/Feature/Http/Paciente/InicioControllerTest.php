@@ -3,6 +3,7 @@
 use App\Models\Pauta;
 use App\Models\Toma;
 use App\Models\Tratamiento;
+use App\Services\Ajustes;
 
 it('lists today pending doses and today registered ones', function () {
     $this->travelTo('2026-11-10 09:00:00');
@@ -29,6 +30,37 @@ it('offers every pending dose of today ordered by time, with the off-schedule wa
         ->assertDontSee('Desde las')
         ->assertSee(__('Tu hora habitual es a las :hora. ¿Quieres registrarla ahora?'), false)
         ->assertSee(__('Sí, registrar'));
+});
+
+it('tells the patient that a treatment ended when nothing is left to take', function () {
+    $this->travelTo('2026-12-17 23:00:00');
+    $tratamiento = Tratamiento::factory()->create();
+    Pauta::factory()->for($tratamiento)->create(['inicio' => '2026-11-25', 'fin' => '2026-12-04']);
+    $cliente = comoPaciente($tratamiento->paciente);
+
+    $cliente->get(route('paciente.inicio'))
+        ->assertSee(__('Tu tratamiento de :medicamento terminó el :fecha.', ['medicamento' => $tratamiento->farmaco->nombre_comercial, 'fecha' => '4 de diciembre']))
+        ->assertDontSee(__('No te quedan tomas hoy.'));
+
+    // Con otro medicamento aún en curso, no se avisa: todavía tiene tomas.
+    Toma::factory()->for(Tratamiento::factory()->for($tratamiento->paciente))->create(['programada_para' => '2026-12-18 09:00:00']);
+
+    $cliente->get(route('paciente.inicio'))->assertDontSee(__('Tu tratamiento de :medicamento terminó el :fecha.', ['medicamento' => $tratamiento->farmaco->nombre_comercial, 'fecha' => '4 de diciembre']));
+});
+
+it('shows the figure for other people with similar medication, unless the admin sets it to zero', function () {
+    $paciente = Tratamiento::factory()->create()->paciente;
+    $cliente = comoPaciente($paciente);
+
+    $cliente->get(route('paciente.inicio'))->assertSeeInOrder([__('Otras personas con medicación similar'), '90%']);
+
+    app(Ajustes::class)->set('fuente_otras_personas', '[DEMO] Estudio de ejemplo');
+    app(Ajustes::class)->olvidar();
+    $cliente->get(route('paciente.inicio'))->assertSee('[DEMO] Estudio de ejemplo');
+
+    app(Ajustes::class)->set('adherencia_otras_personas', 0);
+    app(Ajustes::class)->olvidar();
+    $cliente->get(route('paciente.inicio'))->assertDontSee(__('Otras personas con medicación similar'));
 });
 
 it('shows this month adherence', function () {

@@ -2,6 +2,7 @@
 
 use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
+use App\Enums\TipoDocumentoLegal;
 use App\Models\AvisoLegal;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
@@ -52,17 +53,37 @@ it('shows the welcome screen to visitors', function () {
 });
 
 it('requires ticking the consent box', function () {
-    AvisoLegal::factory()->create();
+    $politica = AvisoLegal::factory()->create();
 
-    post(route('paciente.aviso-legal.store'))->assertSessionHasErrors('acepto');
+    post(route('paciente.aviso-legal.store'), ['politica_id' => $politica->id])->assertSessionHasErrors('acepto');
 });
 
 it('stores the accepted legal notice version and moves on to the profile', function () {
     $aviso = AvisoLegal::factory()->create();
 
-    post(route('paciente.aviso-legal.store'), ['acepto' => '1'])
+    post(route('paciente.aviso-legal.store'), ['acepto' => '1', 'politica_id' => $aviso->id])
         ->assertRedirect(route('paciente.registro.perfil'))
         ->assertSessionHas('onboarding.consentimiento.aviso_legal_id', $aviso->id);
+});
+
+it('shows the current legal notice and privacy policy, never the drafts', function () {
+    $aviso = AvisoLegal::factory()->create(['tipo' => TipoDocumentoLegal::AvisoLegal, 'contenido' => ['es' => 'Texto del aviso']]);
+    AvisoLegal::factory()->create(['contenido' => ['es' => 'Política publicada']]);
+    AvisoLegal::factory()->create(['contenido' => ['es' => 'Política en borrador'], 'publicado_at' => null]);
+
+    get(route('paciente.aviso-legal'))
+        ->assertOk()
+        ->assertSeeInOrder(['Texto del aviso', 'Política publicada', __('Desliza hasta el final del texto para poder aceptar.')])
+        ->assertDontSee('Política en borrador');
+});
+
+it('asks to read again when another version was published meanwhile', function () {
+    $leida = AvisoLegal::factory()->create(['publicado_at' => now()->subDay()]);
+    AvisoLegal::factory()->create();
+
+    post(route('paciente.aviso-legal.store'), ['acepto' => '1', 'politica_id' => $leida->id])
+        ->assertSessionHasErrors('politica_id')
+        ->assertSessionMissing('onboarding.consentimiento');
 });
 
 it('does not open the profile step without consent', function () {

@@ -92,7 +92,7 @@
                                     @endif
                                 </span>
                                 @if ($paciente->tratamientos->count() > 1 && ! $tratamiento->indicadoPorProfesional())
-                                    <form method="POST" action="{{ route('paciente.perfil.tratamientos.destroy', $tratamiento) }}" x-data @submit="confirm(@js(__('¿Quitar :medicamento de tus medicamentos?', ['medicamento' => $tratamiento->farmaco->nombre_comercial]))) || $event.preventDefault()">
+                                    <form method="POST" action="{{ route('paciente.perfil.tratamientos.destroy', $tratamiento) }}" x-data @submit.prevent="$dispatch('confirmar', { form: $el, titulo: @js(__('¿Quitar medicamento?')), texto: @js(__('¿Quitar :medicamento de tus medicamentos?', ['medicamento' => $tratamiento->farmaco->nombre_comercial])), boton: @js(__('Sí, quitar')) })">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn-texto min-h-11 text-sm text-critico">{{ __('Quitar') }}</button>
@@ -177,11 +177,6 @@
                 </div>
             </form>
         </template>
-        <form id="form-salir" method="POST" action="{{ route('paciente.logout') }}" class="hidden"
-              x-data @submit="confirm(@js(__('¿Cerrar sesión? Para volver a entrar necesitarás tu código y tu PIN.'))) || $event.preventDefault()">
-            @csrf
-        </form>
-
         {{-- Privacidad y seguridad --}}
         <template x-if="hoja === 'privacidad'">
             <div class="hoja max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="t-priv" x-trap.noscroll="true">
@@ -190,17 +185,30 @@
                     <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-fondo" @click="hoja = null" aria-label="{{ __('Cerrar') }}"><x-lucide-x class="size-5" aria-hidden="true" /></button>
                 </div>
 
-                @if ($consentimiento)
+                @if ($avisoLegal)
                     <details class="group mt-4 rounded-xl border border-borde">
                         <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold text-navy">
-                            <span class="flex-1">{{ __('Aviso legal aceptado') }}</span><x-lucide-chevron-down class="size-5 transition group-open:rotate-180" aria-hidden="true" />
+                            <span class="flex-1">{{ __('Aviso legal') }}</span><x-lucide-chevron-down class="size-5 transition group-open:rotate-180" aria-hidden="true" />
                         </summary>
                         <div class="border-t border-borde px-4 py-3">
-                            <p class="text-sm text-muted">{{ __('Versión :version · aceptado el :fecha', ['version' => $consentimiento->avisoLegal->version, 'fecha' => $consentimiento->aceptado_at->format('d/m/Y H:i')]) }}</p>
-                            <div class="mt-3 space-y-3 [&_strong]:text-navy">{!! \Illuminate\Support\Str::markdown($consentimiento->avisoLegal->contenido, ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}</div>
+                            <x-paciente.documento-legal :documento="$avisoLegal" />
                         </div>
                     </details>
                 @endif
+
+                @if ($consentimiento)
+                    <details class="group mt-4 rounded-xl border border-borde">
+                        <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold text-navy">
+                            <span class="flex-1">{{ __('Política de privacidad') }}</span><x-lucide-chevron-down class="size-5 transition group-open:rotate-180" aria-hidden="true" />
+                        </summary>
+                        <div class="border-t border-borde px-4 py-3">
+                            <p class="text-sm text-muted">{{ __('Versión :version · aceptado el :fecha', ['version' => $consentimiento->avisoLegal->version, 'fecha' => $consentimiento->aceptado_at->format('d/m/Y H:i')]) }}</p>
+                            <x-paciente.documento-legal :documento="$consentimiento->avisoLegal" class="mt-3" />
+                        </div>
+                    </details>
+                @endif
+
+                <x-paciente.hoja-informacion class="mt-4" />
 
                 <div class="mt-4 rounded-xl border border-borde p-4">
                     <h3 class="font-sans font-bold text-navy">{{ __('Eliminar mis datos') }}</h3>
@@ -208,8 +216,7 @@
                         <p class="mt-1 font-medium text-ok">{{ __('Solicitud enviada el :fecha.', ['fecha' => $eliminacionSolicitada->format('d/m/Y')]) }}</p>
                     @else
                         <p class="mt-1">{{ __('Se enviará una solicitud al equipo de Adhere para borrar tus datos del servidor.') }}</p>
-                        <form method="POST" action="{{ route('paciente.perfil.eliminacion') }}" class="mt-3" x-data
-                              @submit="confirm(@js(__('¿Seguro? Tu profesional sanitario dejará de ver tus registros.'))) || $event.preventDefault()">
+                        <form method="POST" action="{{ route('paciente.perfil.eliminacion') }}" class="mt-3" x-data @submit.prevent="$dispatch('confirmar', { form: $el, titulo: @js(__('¿Solicitar la eliminación?')), texto: @js(__('¿Seguro? Tu profesional sanitario dejará de ver tus registros.')), boton: @js(__('Sí, solicitar')) })">
                             @csrf
                             <button type="submit" class="btn w-full border border-critico text-critico">{{ __('Solicitar eliminación') }}</button>
                         </form>

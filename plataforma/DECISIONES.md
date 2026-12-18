@@ -246,6 +246,7 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
   - La hoja lleva el código, el enlace de la app, los pasos para registrarse y una línea para escribir el nombre a mano.
   - "Compartir" usa el menú de compartir del móvil (Web Share API). En escritorio pasa a ser "Copiar mensaje", con un texto listo para WhatsApp o correo. Si el navegador no deja copiar, muestra el texto para copiarlo a mano.
   - Los pasos y el mensaje salen de `MensajeRegistroPaciente`, así que la hoja y el mensaje dicen lo mismo.
+- **Pantalla "Paciente añadido"** (`clinico/pacientes/{codigo}/anadido`, 17/12/2026): tras confirmar la vista previa del tratamiento, o al crear el paciente si lo cargará él, se llega aquí. Muestra las credenciales (nombre local si lo hay, código, PIN «lo elige el paciente», enlace), los botones **Copiar**, **Imprimir** y **Compartir** (sin Web Share API, «Enviar por correo») y el resumen del tratamiento en las mismas tarjetas que la vista previa. Si el paciente ya se registró, lleva a la ficha. Al editar una indicación existente el título es «Tratamiento guardado».
 - **Sin datos de salud:** ninguna hoja ni mensaje incluye enfermedad ni medicación.
 - **Enlaces:** se generan con `APP_URL`. En producción tiene que ser la URL pública con HTTPS.
 
@@ -269,6 +270,8 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 - `sugerencia_medico` queda vacía hasta tener textos validados.
 - **Webhook:** `"error": true` se trata como fallo: no se guarda y el paciente puede reintentar.
 - [A CONFIRMAR] "Me sienta mal o me preocupa" se guarda como 3.1 (tratamiento).
+- **Resto del Excel (17/12/2026):** `tipo_no_adherencia`, `frases_ejemplo` y `palabras_clave`. Las dos últimas son de referencia: quien detecta es el asistente, con sus instrucciones de n8n.
+- **Importar Excel** (`ImportadorBarreras`): añade las barreras con ID nuevo, sin ofrecerlas al paciente en "No la tomé" hasta que se elija dónde. Las existentes no se modifican; solo se completan sus campos vacíos.
 
 ## Dosis, forma y marca por tratamiento (15/12/2026)
 
@@ -287,7 +290,7 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 
 ## Listado, altas y profesionales (17/12/2026)
 
-- **Nombre:** el ojo cambia el código por el nombre anotado en ese navegador. Si no hay ninguno, deja escribirlo.
+- **Nombre:** si está anotado en ese navegador se muestra directamente, con el código debajo; el ojo lo oculta y deja solo el código. Si no hay ninguno, «Añadir nombre» deja escribirlo. (Antes aparecía oculto; cambiado a petición de Brandon.)
 - **Barreras detectadas:** solo el número. Es el mismo total que suma la ficha por dimensión (90 días, motivos marcados y detecciones del asistente).
 - **Check paciente:** ya no se puede pulsar y muestra "—" hasta que exista el reporte del paciente (Fase 9). Se quitó el registro de revisiones; las guardadas se conservan.
 - **Entrega del código:** "Imprimir" y "Compartir" se ofrecen al crear al paciente y otra vez al guardar su tratamiento.
@@ -315,6 +318,16 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 - **Mi enfermedad:** un bloque con cabecera por enfermedad y todos los contenidos en desplegables iguales. El vídeo y el audio se cargan al abrirlos y se detienen al cerrarlos.
 - **Sin título visible en las pestañas:** queda como `h1` solo para lectores de pantalla. El nombre del fármaco pasa a tamaño de texto normal.
 
+## Aviso legal y privacidad (17/12/2026)
+
+- **Dos documentos con versiones** en `avisos_legales` (`tipo`: `aviso_legal` o `privacidad`). Los textos anteriores pasaron a ser política de privacidad.
+- **Consentimiento:** solo a la política de privacidad, con la casilla que redactó la clienta. El aviso legal se muestra, pero no se acepta.
+- **Lectura completa:** la casilla empieza desmarcada y se habilita al llegar al final del texto. Se comprueba en el navegador. El servidor exige la casilla y que la versión leída sea la vigente.
+- **Pacientes ya registrados:** `ExigirPoliticaVigente` les pide aceptar cada versión nueva antes de seguir. Si no aceptan, pueden cerrar sesión o pedir que se eliminen sus datos.
+- **Textos de la clienta:** `TextosLegalesSeeder` los carga literales y publicados (17/12/2026, por pedido expreso). **No coinciden con la app** en: lugar de los datos (Laravel Cloud, no el ICS), transferencias (n8n y DeepSeek), acceso del profesional que sigue al paciente, conversaciones con el asistente y suplementos. Hay que corregirlo en una versión nueva antes de registrar pacientes reales.
+- Un texto con notas "[PENDIENTE: …]" no se puede publicar desde administración.
+- **Hoja de Información:** enlace en Configuración (`hoja_informacion_url`). Un archivo subido se perdería en cada despliegue de Laravel Cloud.
+
 ## Puntos [A CONFIRMAR] y valor por defecto aplicado
 
 | Punto | Valor aplicado | Dónde se cambia |
@@ -324,7 +337,7 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 | Días sin registro para alerta | 3 | `dias_sin_registro_alerta` |
 | Aviso de inventario bajo | 5 días | `dias_aviso_inventario` |
 | Ventana de duplicados | 30 minutos | `ventana_duplicados_minutos` |
-| Plazo de conservación | 5 meses | `retencion_meses` |
+| Plazo de conservación | 60 meses, según la política de la clienta. Informativo: no hay borrado automático | `retencion_meses` |
 | Teléfono del paciente | Desactivado | `telefono_habilitado` |
 | Mecanismo de recuperación | Código + PIN de 4 dígitos (con hash). Si lo olvida, su médico lo restablece con un PIN temporal | — |
 | Tipos de notificación | `toma` = aviso en cada horario; `diaria` = un aviso a las 21:30 para registrar el día; `semanal` = recordatorio resumen los lunes | Pendiente de confirmar con la clienta |
@@ -334,3 +347,8 @@ Registro de decisiones tomadas durante el desarrollo y de los puntos **[A CONFIR
 
 ## Cambios de alcance acordados
 - **App del paciente responsive** (móvil, tablet y escritorio), pedido el 3/11/2026. El PRD indicaba solo móvil.
+
+## "Otras personas con medicación similar" (17/12/2026)
+
+- Segundo anillo en Inicio del paciente con la cifra que pide la clienta (90 %). **Es fija**: la app no la calcula. Se cambia o se oculta (0) en Configuración, con un campo para la fuente.
+- **Pendiente:** la clienta debe indicar la fuente antes de usarlo con pacientes reales; puede influir en los resultados de un estudio.

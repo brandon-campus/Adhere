@@ -89,15 +89,19 @@
                             <tr x-show="visible(@js($paciente->codigo))" class="cursor-pointer border-t border-[#E3E9F1] transition hover:bg-[#FAFCFE]" @click="window.location = @js($url)">
                                 <td class="px-6 py-6 align-middle" x-data="nombreLocal(@js($paciente->codigo))">
                                     <div class="flex items-center gap-2">
-                                        {{-- El ojo cambia el código por el nombre (anotado solo en este navegador) --}}
+                                        {{-- Nombre anotado solo en este navegador, con el código debajo; el ojo lo oculta y deja solo el código --}}
                                         <a href="{{ $url }}" class="text-base font-bold text-[#0B1220] hover:underline" :class="mostrarNombre || 'font-mono'" @click.stop
                                            x-text="mostrarNombre ? nombre : @js($paciente->codigo)">{{ $paciente->codigo }}</a>
-                                        <button type="button" class="flex size-7 items-center justify-center rounded-full text-[#64748B] hover:bg-fondo hover:text-navy"
+                                        <button type="button" x-show="nombre && !editando" x-cloak class="flex size-7 items-center justify-center rounded-full text-[#64748B] hover:bg-fondo hover:text-navy"
                                                 @click.stop="alternar()" :aria-pressed="visible" aria-label="{{ __('Mostrar u ocultar el nombre') }}">
                                             <x-lucide-eye class="size-[18px]" x-show="!visible" aria-hidden="true" />
                                             <x-lucide-eye-off class="size-[18px]" x-show="visible" x-cloak aria-hidden="true" />
                                         </button>
                                     </div>
+                                    <span x-show="mostrarNombre" x-cloak class="block font-mono text-sm text-[#475569]">{{ $paciente->codigo }}</span>
+                                    <button type="button" x-show="!nombre && !editando" x-cloak class="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:underline" @click.stop="alternar()">
+                                        <x-lucide-plus class="size-3.5" aria-hidden="true" />{{ __('Añadir nombre') }}
+                                    </button>
                                     <span class="mt-1 block text-sm font-bold tracking-wide text-[#475569] uppercase">{{ $paciente->enfermedades->map->nombre->join(', ') }}</span>
                                     <form x-show="visible && editando" x-cloak class="mt-1 flex gap-1" @click.stop @submit.prevent="guardar()">
                                         <label class="sr-only" for="nombre-{{ $paciente->codigo }}">{{ __('Nombre (solo en este navegador)') }}</label>

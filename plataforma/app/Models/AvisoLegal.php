@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TipoDocumentoLegal;
 use Database\Factories\AvisoLegalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -10,8 +11,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Translatable\HasTranslations;
 
+/**
+ * Versión de un texto legal: aviso legal o política de privacidad.
+ */
 #[Table('avisos_legales')]
-#[Fillable(['version', 'contenido', 'publicado_at'])]
+#[Fillable(['tipo', 'version', 'contenido', 'publicado_at'])]
 class AvisoLegal extends Model
 {
     /** @use HasFactory<AvisoLegalFactory> */
@@ -32,6 +36,7 @@ class AvisoLegal extends Model
     protected function casts(): array
     {
         return [
+            'tipo' => TipoDocumentoLegal::class,
             'publicado_at' => 'datetime',
         ];
     }
@@ -47,10 +52,23 @@ class AvisoLegal extends Model
     }
 
     /**
-     * Versión vigente: la última publicada.
+     * Versión vigente de un documento: la última publicada.
      */
-    public static function vigente(): ?self
+    public static function vigente(TipoDocumentoLegal $tipo): ?self
     {
-        return static::query()->whereNotNull('publicado_at')->latest('publicado_at')->first();
+        return static::query()
+            ->where('tipo', $tipo)
+            ->whereNotNull('publicado_at')
+            ->latest('publicado_at')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Si el texto, en algún idioma, conserva notas "[PENDIENTE: …]" sin resolver. Así no se puede publicar.
+     */
+    public function tienePendientes(): bool
+    {
+        return collect($this->getTranslations('contenido'))->contains(fn (?string $texto): bool => str_contains((string) $texto, '[PENDIENTE'));
     }
 }

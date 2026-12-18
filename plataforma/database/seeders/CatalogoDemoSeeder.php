@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\TipoDocumentoLegal;
 use App\Models\AvisoLegal;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
@@ -66,7 +67,8 @@ class CatalogoDemoSeeder extends Seeder
 
     private function avisoLegal(): void
     {
-        AvisoLegal::query()->updateOrCreate(['version' => '[DEMO] v0.1'], [
+        // firstOrCreate: al repetir el seeder no debe volver a ser la versión vigente.
+        AvisoLegal::query()->firstOrCreate(['tipo' => TipoDocumentoLegal::Privacidad, 'version' => '[DEMO] v0.1'], [
             'contenido' => ['es' => implode("\n\n", [
                 '**Responsable del tratamiento:** [DEMO] Pendiente de definir por Adhere y las instituciones del estudio.',
                 '**Finalidad:** [DEMO] Estudio piloto de apoyo a la adherencia terapéutica.',

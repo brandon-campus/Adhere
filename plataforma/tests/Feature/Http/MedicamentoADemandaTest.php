@@ -52,7 +52,7 @@ it('lets the doctor indicate a medication on demand when loading the treatment',
         // Con "A demanda" las casillas Mañana / Tarde / Noche se ocultan y se ignoran.
         'momentos' => ['manana' => 0, 'tarde' => 0, 'noche' => 0],
         'dias' => [1, 2, 3, 4, 5, 6, 7], 'duracion_unidad' => 'indefinido',
-    ]]])->assertSessionHasNoErrors()->assertRedirect(route('clinico.pacientes.index'));
+    ]]])->assertSessionHasNoErrors()->assertRedirect(route('clinico.pacientes.anadido', $paciente));
 
     expect($paciente->tratamientos()->sole()->pauta_propuesta)->toMatchArray(['a_demanda' => true, 'momentos' => null]);
 });

@@ -46,7 +46,8 @@
                     <ul class="mt-2 divide-y divide-borde overflow-hidden rounded-lg border border-borde bg-white">
                         <template x-for="f in buscar(t.q)" :key="f.id">
                             <li><button type="button" class="flex min-h-12 w-full items-center justify-between px-4 text-left hover:bg-fondo" @click="elegir(t, f)">
-                                <span><span class="font-semibold text-navy" x-text="f.nombre"></span> <span class="text-muted" x-text="f.concentracion"></span></span>
+                                {{-- El profesional indica la dosis más abajo: aquí solo el nombre. --}}
+                                <span><span class="font-semibold text-navy" x-text="f.nombre"></span> @unless ($porMomentos)<span class="text-muted" x-text="f.concentracion"></span>@endunless</span>
                                 <x-lucide-plus class="size-5 text-muted" aria-hidden="true" />
                             </button></li>
                         </template>
@@ -60,7 +61,7 @@
                 {{-- Medicamento elegido --}}
                 <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-navy-50 px-4 py-3" x-show="t.farmaco_id">
                     {{-- Un medicamento en curso puede no estar en la biblioteca (p. ej. pendiente de revisión): se muestra su nombre. --}}
-                    <span><span class="font-bold text-navy" x-text="farmaco(t.farmaco_id)?.nombre || t.nombre"></span> <span class="text-muted" x-text="t.concentracion || farmaco(t.farmaco_id)?.concentracion"></span></span>
+                    <span><span class="font-bold text-navy" x-text="farmaco(t.farmaco_id)?.nombre || t.nombre"></span> <span class="text-muted" x-text="{{ $porMomentos ? 't.concentracion' : 't.concentracion || farmaco(t.farmaco_id)?.concentracion' }}"></span></span>
                     <button type="button" class="btn-texto min-h-10 text-sm" x-show="!t.indicado && !t.tratamiento_id" @click="t.farmaco_id = null">{{ __('Cambiar') }}</button>
                 </div>
 

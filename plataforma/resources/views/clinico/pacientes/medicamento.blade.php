@@ -5,17 +5,17 @@
             <x-lucide-arrow-left class="size-5" aria-hidden="true" />{{ __('Volver a la ficha') }}
         </a>
 
-        <div class="mt-3 rounded-[1.75rem] bg-white p-9 shadow-card">
+        <div class="group mt-3 rounded-[1.75rem] bg-white p-9 shadow-card">
             <p class="font-mono text-base font-bold text-[#475569]">{{ $paciente->codigo }}</p>
-            <h1 class="mt-1 font-display text-3xl leading-tight font-bold text-[#0B1220]">{{ $titulo }}</h1>
-            <p class="mt-3 text-[#475569]">
+            <h1 class="mt-1 group-has-[[data-revisando]]:sr-only font-display text-3xl leading-tight font-bold text-[#0B1220]">{{ $titulo }}</h1>
+            <p class="mt-3 group-has-[[data-revisando]]:hidden text-[#475569]">
                 {{ $tratamiento
                     ? __('El historial de tomas se conserva: solo se regeneran las tomas futuras.')
                     : __('Si añades un medicamento o un momento del día, el paciente elegirá la hora en su app.') }}
             </p>
 
             {{-- Un solo medicamento: el resto del tratamiento no se toca --}}
-            <form method="POST" novalidate class="mt-8 space-y-8"
+            <form method="POST" novalidate class="mt-8 space-y-8 group-has-[[data-revisando]]:mt-1"
                   action="{{ $tratamiento ? route('clinico.pacientes.medicamentos.update', [$paciente, $tratamiento]) : route('clinico.pacientes.medicamentos.store', $paciente) }}"
                   x-data="tratamientoIndicado({
                       farmacos: @js($farmacos),

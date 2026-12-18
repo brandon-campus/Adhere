@@ -119,7 +119,11 @@
             <h1 x-ref="titulo" tabindex="-1" class="mt-2 text-2xl font-bold outline-none">{{ __('¿Por qué no la has tomado?') }}</h1>
             <p class="mt-1 text-muted"><strong class="text-navy" x-text="tomas[editando]?.nombre"></strong> · <span class="tnum" x-text="tomas[editando]?.hora"></span></p>
 
-            <x-paciente.motivos :opciones="$opciones" />
+            {{-- Al tocar un motivo se guarda y se vuelve al listado. Con teclado (detail 0) se elige y se pulsa «Guardar»,
+                 para que moverse con las flechas no salga de la lista. --}}
+            <div @click="const opcion = $event.target.closest('label'); if (opcion && $event.detail) { motivo = opcion.querySelector('input').value; guardarMotivo() }">
+                <x-paciente.motivos :opciones="$opciones" />
+            </div>
 
             <div class="sticky bottom-0 -mx-6 mt-auto border-t border-borde bg-fondo/95 px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-8 md:pb-0 md:backdrop-blur-none">
                 <button type="button" class="btn-primario w-full" :disabled="!motivo" @click="guardarMotivo()">{{ __('Guardar') }}</button>

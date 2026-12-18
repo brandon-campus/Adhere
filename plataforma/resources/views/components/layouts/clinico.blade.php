@@ -35,6 +35,7 @@
             {{ $slot }}
         </main>
     </div>
+    <x-dialogo-confirmacion />
     @livewireScripts
 </body>
 </html>

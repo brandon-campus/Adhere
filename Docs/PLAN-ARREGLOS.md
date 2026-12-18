@@ -113,12 +113,12 @@ Pantalla Tratamiento:
 
 ## Fase 8 — Aviso legal y privacidad
 
-- [ ] Separar Aviso legal y Política de privacidad, ambos editables en administración con versión.
-- [ ] Obligar a llegar al final del texto para habilitar la casilla, desmarcada por defecto.
-- [ ] Pedir que acepten la nueva versión a los pacientes ya registrados.
-- [ ] Descarga de la Hoja de Información al Participante. 🔒
-- [ ] Cambiar el plazo de conservación: la app tiene **5 meses** y la política dice **hasta 5 años**.
-- [ ] Resolver las contradicciones de abajo **antes de publicar**. 🔒
+- [x] Separar Aviso legal y Política de privacidad, ambos editables en administración con versión.
+- [x] Obligar a llegar al final del texto para habilitar la casilla, desmarcada por defecto.
+- [x] Pedir que acepten la nueva versión a los pacientes ya registrados.
+- [ ] Descarga de la Hoja de Información al Participante: el botón está hecho y aparece al poner el enlace en Configuración. Falta el PDF. 🔒
+- [x] Plazo de conservación: 60 meses, como dice la política. Es informativo: la app no borra nada sola.
+- [ ] Resolver las contradicciones de abajo **antes de registrar pacientes reales**. La política se publicó tal como la envió Paula. 🔒
 
 La política que envió Paula hoy no describe lo que hace la app:
 
@@ -135,7 +135,7 @@ Además, la nueva confirmación deja de avisar que el profesional ve los motivos
 
 - [ ] **Reporte del paciente** ("¿te encuentras bien con esta medicación?"): esa pregunta no existe hoy en la app. Propuesta: una vez por semana y por medicamento, con Bien / Regular / Mal. Alimenta la casilla del listado y la columna "Reporte del paciente".
 - [ ] **Compartir con un familiar** (ver o editar): es lo más grande de la lista. Requiere invitaciones, acceso propio, permisos, revocación y aviso en la ficha clínica. El PRD lo dejaba en la **Fase 2, fuera del MVP**: conviene acordar el alcance antes de empezar.
-- [ ] **"Otras personas con medicación similar: 90 %"**: es un número fijo, no un dato de la app. Mostrarlo como dato real puede engañar al paciente, y en un estudio puede influir en los resultados. Propuesta: citar la fuente, o presentarlo como "Objetivo recomendado" si hay respaldo.
+- [x] **"Otras personas con medicación similar: 90 %"**: es un número fijo, no un dato de la app. Mostrarlo como dato real puede engañar al paciente, y en un estudio puede influir en los resultados. Propuesta: citar la fuente, o presentarlo como "Objetivo recomendado" si hay respaldo. → Hecho como cifra fija (opción A, 17/12), editable en Configuración. Falta la fuente.
 
 ---
 

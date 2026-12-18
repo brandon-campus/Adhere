@@ -16,12 +16,13 @@ class InicioPaciente
     public function __construct(private AdherenciaService $adherencia, private Ajustes $ajustes) {}
 
     /**
-     * @return array{pendientes: Collection<int, Toma>, registradas: Collection<int, Toma>, candidatas: Collection<int, Toma>, repetibles: Collection<int, Toma>, a_demanda: Collection<int, Tratamiento>, adherencia_mes: array{tomadas: int, total: int, porcentaje: int|null}, inventario_bajo: \Illuminate\Support\Collection<int, array{tratamiento: Tratamiento, dias: int}>, proximas: Collection<int, Toma>}
+     * @return array{terminados: Collection<int, Tratamiento>, pendientes: Collection<int, Toma>, registradas: Collection<int, Toma>, candidatas: Collection<int, Toma>, repetibles: Collection<int, Toma>, a_demanda: Collection<int, Tratamiento>, adherencia_mes: array{tomadas: int, total: int, porcentaje: int|null}, inventario_bajo: \Illuminate\Support\Collection<int, array{tratamiento: Tratamiento, dias: int}>, proximas: Collection<int, Toma>}
      */
     public function datos(Paciente $paciente): array
     {
         $tomasHoy = $this->tomasDeHoy($paciente);
         $pendientes = $tomasHoy->filter(fn (Toma $t): bool => $t->sinRespuesta())->values();
+        $proximas = $pendientes->isEmpty() ? $this->proximasDespuesDeHoy($paciente) : new Collection;
 
         return [
             'pendientes' => $pendientes,
@@ -47,7 +48,10 @@ class InicioPaciente
                 ->whereHas('pautaVigente', fn ($q) => $q->where('horas_por_confirmar', true))
                 ->with(['farmaco', 'pautaVigente'])
                 ->get(),
-            'proximas' => $pendientes->isEmpty() ? $this->proximasDespuesDeHoy($paciente) : new Collection,
+            // Sin tomas pendientes hoy: las siguientes, que también se pueden registrar ya tras confirmarlo.
+            'proximas' => $proximas,
+            // Sin nada que tomar: medicamentos cuya duración ya terminó, para que el paciente lo sepa.
+            'terminados' => $pendientes->isEmpty() && $proximas->isEmpty() ? $this->terminados($paciente) : new Collection,
         ];
     }
 
@@ -73,20 +77,38 @@ class InicioPaciente
      */
     private function proximasDespuesDeHoy(Paciente $paciente): Collection
     {
-        $primera = $paciente->tomas()
+        $siguientes = fn () => $paciente->tomas()
+            ->whereHas('tratamiento', fn ($q) => $q->where('seguimiento_app', true))
             ->where('estado', EstadoToma::Pendiente)
-            ->where('programada_para', '>', today()->endOfDay())
-            ->min('programada_para');
+            ->where('extra', false)
+            ->where('programada_para', '>', today()->endOfDay());
+
+        $primera = $siguientes()->min('programada_para');
 
         if ($primera === null) {
             return new Collection;
         }
 
-        return $paciente->tomas()
+        return $siguientes()
             ->with('tratamiento.farmaco')
-            ->where('estado', EstadoToma::Pendiente)
             ->where('programada_para', $primera)
             ->get();
+    }
+
+    /**
+     * Medicamentos en seguimiento cuya pauta vigente ya terminó (fecha de fin anterior a hoy).
+     *
+     * @return Collection<int, Tratamiento>
+     */
+    private function terminados(Paciente $paciente): Collection
+    {
+        return $paciente->tratamientos()
+            ->enSeguimiento()
+            ->whereHas('pautaVigente', fn ($q) => $q->whereNotNull('fin')->where('fin', '<', today()->toDateString()))
+            ->with(['farmaco', 'pautaVigente'])
+            ->get()
+            ->sortByDesc(fn (Tratamiento $t) => $t->pautaVigente->fin)
+            ->values();
     }
 
     /**

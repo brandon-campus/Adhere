@@ -3,6 +3,7 @@
 use App\Http\Middleware\AsegurarProfesionalActivo;
 use App\Http\Middleware\ExigirCambioPassword;
 use App\Http\Middleware\ExigirCambioPin;
+use App\Http\Middleware\ExigirPoliticaVigente;
 use App\Http\Middleware\ReconocerDispositivoPaciente;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.cambiada' => ExigirCambioPassword::class,
             'paciente.dispositivo' => ReconocerDispositivoPaciente::class,
             'pin.cambiado' => ExigirCambioPin::class,
+            'politica.aceptada' => ExigirPoliticaVigente::class,
         ]);
 
         // Debe reconocer el dispositivo antes de que `auth:paciente` decida (Laravel ordena los middleware por prioridad).

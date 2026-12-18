@@ -4,8 +4,10 @@ use App\Enums\EstadoPaciente;
 use App\Enums\EstadoToma;
 use App\Enums\MenuBarrera;
 use App\Enums\Profesion;
+use App\Enums\TipoDocumentoLegal;
 use App\Filament\Pages\Configuracion;
 use App\Filament\Pages\Escritorio;
+use App\Filament\Resources\AvisosLegales\Pages\CreateAvisoLegal;
 use App\Filament\Resources\AvisosLegales\Pages\ListAvisosLegales;
 use App\Filament\Resources\Barreras\Pages\CreateBarrera;
 use App\Filament\Resources\Centros\Pages\CreateCentro;
@@ -280,9 +282,33 @@ it('publishes a legal notice version and locks it', function () {
         ->callAction(TestAction::make('publicar')->table($borrador));
 
     expect($borrador->fresh()->publicado_at)->not->toBeNull()
-        ->and(AvisoLegal::vigente()->is($borrador))->toBeTrue();
+        ->and(AvisoLegal::vigente($borrador->tipo)->is($borrador))->toBeTrue();
 
     $this->get("/admin/aviso-legal/{$borrador->id}/edit")->assertForbidden();
+});
+
+it('does not publish a legal text that still has pending notes', function () {
+    $borrador = AvisoLegal::factory()->create(['publicado_at' => null, 'contenido' => ['es' => 'Texto. [PENDIENTE: revisar]']]);
+    $this->actingAs($this->admin);
+
+    Livewire::test(ListAvisosLegales::class)
+        ->callAction(TestAction::make('publicar')->table($borrador));
+
+    expect($borrador->fresh()->publicado_at)->toBeNull();
+});
+
+it('creates a privacy policy and a legal notice with the same version', function () {
+    AvisoLegal::factory()->create(['tipo' => TipoDocumentoLegal::AvisoLegal, 'version' => '2027-01']);
+    $this->actingAs($this->admin);
+
+    Livewire::test(CreateAvisoLegal::class)
+        ->fillForm(['tipo' => 'privacidad', 'version' => '2027-01', 'contenido' => ['es' => 'Texto']])
+        ->call('create')
+        ->assertHasNoFormErrors();
+    Livewire::test(CreateAvisoLegal::class)
+        ->fillForm(['tipo' => 'privacidad', 'version' => '2027-01', 'contenido' => ['es' => 'Texto']])
+        ->call('create')
+        ->assertHasFormErrors(['version']);
 });
 
 it('shows the dashboard title', function () {

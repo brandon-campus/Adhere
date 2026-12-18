@@ -31,12 +31,19 @@ return [
         'dias_aviso_inventario' => 5,
 
         // Privacidad
-        'retencion_meses' => 5,
+        // Plazo de la política de privacidad enviada por la clienta (hasta 5 años). Informativo: no hay borrado automático.
+        'retencion_meses' => 60,
         'telefono_habilitado' => false,
 
         // Ayuda y soporte
         'email_soporte' => 'soporte@adhere.example',
         'video_tutorial_url' => null,
+        // Cifra fija pedida por la clienta para "Otras personas con medicación similar" en Inicio (no se calcula con datos
+        // de la app). 0 = no se muestra. La fuente, si se indica, aparece debajo.
+        'adherencia_otras_personas' => 90,
+        'fuente_otras_personas' => null,
+        // PDF de la Hoja de Información al Participante. Vacío = no se muestra el botón.
+        'hoja_informacion_url' => null,
 
         // Asistente: señales de alarma que derivan a urgencias sin pasar por el LLM
         'palabras_alarma' => [

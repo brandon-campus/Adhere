@@ -18,7 +18,8 @@
         $burbujaAsistente = 'w-fit max-w-full rounded-2xl rounded-tl-sm border border-salud-600/20 bg-salud-50 px-4 py-3 leading-relaxed text-texto';
     @endphp
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col pt-5 lg:pt-10"
+    {{-- Ocupa toda la pantalla (menos la marca y la barra inferior) para que el campo de texto quede siempre abajo. --}}
+    <div class="mx-auto -mb-8 flex min-h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] w-full max-w-3xl flex-col pt-5 lg:-mb-12 lg:min-h-dvh lg:pt-10"
          x-data="chatAsistente({
             url: @js(route('paciente.asistente.mensajes.store')),
             urlAnteriores: @js(route('paciente.asistente.mensajes.index')),
@@ -44,7 +45,7 @@
             </p>
         @endif
 
-        <section aria-label="{{ __('Conversación con el asistente') }}" class="space-y-5 px-5 pt-1 pb-6 lg:px-0">
+        <section aria-label="{{ __('Conversación con el asistente') }}" class="flex-1 space-y-5 px-5 pt-1 pb-6 lg:px-0">
             {{-- Mensajes anteriores: se cargan de 30 en 30, sin perder la posición de lectura --}}
             <div x-show="hayMas" x-cloak class="flex flex-col items-center gap-2">
                 <button type="button" class="btn-secundario min-h-11 text-sm" @click="cargarAnteriores()" :disabled="cargandoAnteriores">

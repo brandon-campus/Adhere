@@ -113,11 +113,11 @@ class PacienteController extends Controller
 
         $mensaje = __('Paciente :codigo creado. Entrégale el código para que se registre en la app.', ['codigo' => $paciente->codigo]);
 
-        // Tras el alta se ofrecen "Imprimir" y "Compartir" para entregar el código.
+        // Tras cargar el tratamiento (o directamente, si lo cargará el paciente) se llega a "Paciente añadido", con las credenciales.
         if ($request->validated('carga') === 'medico') {
             return redirect()->route('clinico.pacientes.tratamiento.edit', $paciente)->with('estado', $mensaje)->with('paciente_creado', $paciente->codigo);
         }
 
-        return redirect()->route('clinico.pacientes.index')->with('estado', $mensaje)->with('paciente_creado', $paciente->codigo);
+        return redirect()->route('clinico.pacientes.anadido', $paciente);
     }
 }

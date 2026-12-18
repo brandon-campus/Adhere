@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Paciente;
 
+use App\Enums\TipoDocumentoLegal;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Paciente\AjustesRequest;
 use App\Http\Requests\Paciente\DatosPerfilRequest;
 use App\Http\Requests\Paciente\NuevoTratamientoRequest;
+use App\Models\AvisoLegal;
 use App\Models\Enfermedad;
 use App\Models\Farmaco;
 use App\Models\SolicitudEliminacion;
@@ -32,6 +34,7 @@ class PerfilController extends Controller
         return view('paciente.perfil', [
             'paciente' => $paciente,
             'consentimiento' => $paciente->consentimientos->first(),
+            'avisoLegal' => AvisoLegal::vigente(TipoDocumentoLegal::AvisoLegal),
             'enfermedades' => Enfermedad::query()->activas()->get(),
             'farmacosDisponibles' => Farmaco::query()
                 ->where('activo', true)

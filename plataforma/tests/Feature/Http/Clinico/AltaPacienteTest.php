@@ -31,8 +31,7 @@ it('suggests an unused code of the doctor centre', function () {
 
 it('creates a pending patient with only the code', function () {
     actingAs($this->medico)->post(route('clinico.pacientes.store'), ['codigo' => 'pac-tgn-123', 'nombre' => 'Ana Real', 'carga' => 'paciente'])
-        ->assertRedirect(route('clinico.pacientes.index'))
-        ->assertSessionHas('estado');
+        ->assertRedirect(route('clinico.pacientes.anadido', 'PAC-TGN-123'));
 
     $paciente = Paciente::query()->sole();
 

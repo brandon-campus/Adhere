@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Paciente;
 
 use App\Enums\EstadoPaciente;
+use App\Enums\TipoDocumentoLegal;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Paciente\AvisoLegalRequest;
 use App\Http\Requests\Paciente\ConfiguracionRequest;
@@ -30,18 +31,18 @@ class OnboardingController extends Controller
         return view('paciente.onboarding.bienvenida');
     }
 
-    public function avisoLegal(Request $request): View
+    public function avisoLegal(): View
     {
         return view('paciente.onboarding.aviso-legal', [
-            'aviso' => AvisoLegal::vigente(),
-            'aceptado' => $request->session()->has('onboarding.consentimiento'),
+            'aviso' => AvisoLegal::vigente(TipoDocumentoLegal::AvisoLegal),
+            'politica' => AvisoLegal::vigente(TipoDocumentoLegal::Privacidad),
         ]);
     }
 
     public function aceptarAviso(AvisoLegalRequest $request): RedirectResponse
     {
         $request->session()->put('onboarding.consentimiento', [
-            'aviso_legal_id' => AvisoLegal::vigente()->id,
+            'aviso_legal_id' => $request->integer('politica_id'),
             'aceptado_at' => now()->toDateTimeString(),
         ]);
 

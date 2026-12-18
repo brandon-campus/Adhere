@@ -13,7 +13,13 @@
             'registrada' => $toma->registrada_en?->format('H:i'),
             'aviso' => $toma->estado === \App\Enums\EstadoToma::Tomada ? \App\Http\Controllers\Paciente\TomaController::avisoYaRegistrada($toma) : null,
         ];
-        $tomasModal = $candidatas->concat($repetibles)->map($describir)->keyBy('id');
+        // Próxima toma de otro día (hoy no queda ninguna): se puede registrar ya, tras confirmarlo.
+        $cuandoAdelantada = fn ($toma) => $toma->programada_para->isTomorrow()
+            ? __('mañana a las :hora', ['hora' => $toma->programada_para->format('H:i')])
+            : __('el :dia a las :hora', ['dia' => $toma->programada_para->locale(app()->getLocale())->isoFormat('dddd D'), 'hora' => $toma->programada_para->format('H:i')]);
+        $tomasModal = $candidatas->concat($repetibles)->map($describir)
+            ->concat($proximas->map(fn ($toma) => [...$describir($toma), 'cuando' => $cuandoAdelantada($toma)]))
+            ->keyBy('id');
         $duplicado = session('duplicado');
         $estadoInicial = match (true) {
             $duplicado !== null && $tomasModal->has($duplicado['toma']) => ['modal' => 'duplicado', 'toma' => $duplicado['toma'], 'aviso' => $duplicado['aviso']],
@@ -26,6 +32,7 @@
             tomas: @js($tomasModal),
             candidatas: @js($candidatas->pluck('id')),
             repetibles: @js($repetibles->pluck('id')),
+            adelantables: @js($proximas->pluck('id')),
             modal: @js($estadoInicial['modal']),
             tomaId: @js($estadoInicial['toma']),
             aviso: @js($estadoInicial['aviso']),
@@ -33,6 +40,7 @@
             abrir(id) { this.tomaId = id; this.modal = 'toma' },
             {{-- Toma ya registrada: mismo aviso que el control de duplicados antes de registrar otra (extra). --}}
             repetir(id) { this.tomaId = id; this.aviso = this.tomas[id].aviso; this.modal = 'duplicado' },
+            adelantar(id) { this.tomaId = id; this.modal = 'adelantada' },
             {{-- Con medicamentos a demanda o tomas ya registradas siempre se elige. --}}
             hayADemanda: @js($a_demanda->isNotEmpty()),
             registrar() { this.candidatas.length === 1 && !this.hayADemanda && !this.repetibles.length ? this.abrir(this.candidatas[0]) : this.modal = 'elegir' },
@@ -109,7 +117,7 @@
                         <x-lucide-pill class="size-6" aria-hidden="true" />{{ __('Registrar toma') }}
                     </a>
                     {{-- El listado del día no incluye las tomas a demanda ni las extra. --}}
-                    @if ($a_demanda->isNotEmpty() || $repetibles->isNotEmpty())
+                    @if ($a_demanda->isNotEmpty() || $repetibles->isNotEmpty() || $proximas->isNotEmpty())
                         <button type="button" class="btn-texto mt-1 w-full justify-center" @click="modal = 'elegir'">{{ __('Registrar una toma extra o a demanda') }}</button>
                     @endif
                 </div>
@@ -153,6 +161,24 @@
                     </p>
                     <a href="{{ route('paciente.adherencia') }}" wire:navigate class="btn-texto mt-1">{{ __('Ver gráfico mensual') }}<x-lucide-chevron-right class="size-4" aria-hidden="true" /></a>
                 </div>
+
+                {{-- Cifra fija que indica la clienta (Configuración): no sale de los datos de la app. --}}
+                @if ($adherenciaOtras > 0)
+                    <div class="mt-5 flex flex-col items-center border-t border-borde pt-5">
+                        <h2 class="text-center font-sans text-sm font-semibold text-muted">{{ __('Otras personas con medicación similar') }}</h2>
+                        <div class="relative mt-3 size-32">
+                            <svg viewBox="0 0 120 120" class="size-32 -rotate-90" aria-hidden="true">
+                                <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF2" stroke-width="12"/>
+                                <circle cx="60" cy="60" r="52" fill="none" stroke="#14284B" stroke-width="12" stroke-linecap="round"
+                                        stroke-dasharray="{{ round($adherenciaOtras / 100 * 326.7, 1) }} 326.7"/>
+                            </svg>
+                            <span class="tnum absolute inset-0 flex items-center justify-center font-display text-3xl font-bold text-navy">{{ $adherenciaOtras }}%</span>
+                        </div>
+                        @if ($fuenteOtras)
+                            <p class="mt-2 text-center text-sm text-muted">{{ __('Fuente: :fuente', ['fuente' => $fuenteOtras]) }}</p>
+                        @endif
+                    </div>
+                @endif
             </section>
 
             {{-- Próximas tomas --}}
@@ -176,7 +202,11 @@
                     </button>
                 @empty
                     <div class="card p-4">
-                        <p class="text-muted">{{ __('No te quedan tomas hoy.') }}</p>
+                        @if ($terminados->isNotEmpty())
+                            <x-paciente.tratamiento-terminado :terminados="$terminados" />
+                        @else
+                            <p class="text-muted">{{ __('No te quedan tomas hoy.') }}</p>
+                        @endif
                         @if ($proximas->isNotEmpty())
                             @php $cuando = $proximas->first()->programada_para; @endphp
                             <p class="mt-2 flex items-start gap-2 font-semibold text-navy">
@@ -275,8 +305,33 @@
                             </template>
                         </ul>
                     </div>
-                    <div x-show="!candidatas.length && !hayADemanda && !repetibles.length" class="mt-4">
-                        <p>{{ __('Ahora no tienes ninguna toma para registrar.') }}</p>
+                    {{-- Hoy no queda ninguna: la próxima toma, con confirmación --}}
+                    <div x-show="adelantables.length" class="mt-4">
+                        <p class="flex items-start gap-2 rounded-xl bg-fondo p-3 text-muted">
+                            <x-lucide-info class="mt-0.5 size-5 shrink-0" aria-hidden="true" />{{ __('Hoy no te quedan tomas. Si ya tomaste la siguiente, puedes registrarla ahora.') }}
+                        </p>
+                        <p class="mt-4 text-sm font-semibold text-muted">{{ __('Próxima toma') }}</p>
+                        <ul class="mt-2 space-y-2">
+                            <template x-for="id in adelantables" :key="id">
+                                <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-borde px-4 py-3">
+                                    <span>
+                                        <span class="block font-bold text-navy"><span x-text="tomas[id].nombre"></span> <span class="font-normal text-muted" x-text="'· ' + tomas[id].dosis"></span></span>
+                                        <span class="flex items-center gap-1.5 text-muted"><x-lucide-clock class="size-4" aria-hidden="true" /><span x-text="tomas[id].cuando"></span></span>
+                                    </span>
+                                    <button type="button" class="btn-secundario min-h-11 text-sm" @click="adelantar(id)"
+                                            :aria-label="@js(__('Registrar ahora :medicamento')).replace(':medicamento', tomas[id].nombre)">
+                                        <x-lucide-check class="size-4" aria-hidden="true" />{{ __('Registrar ahora') }}
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                    <div x-show="!candidatas.length && !hayADemanda && !repetibles.length && !adelantables.length" class="mt-4">
+                        @if ($terminados->isNotEmpty())
+                            <x-paciente.tratamiento-terminado :terminados="$terminados" />
+                        @else
+                            <p>{{ __('Ahora no tienes ninguna toma para registrar.') }}</p>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -323,6 +378,29 @@
                                 <button type="submit" class="btn-primario min-h-14 w-full text-lg" x-init="$el.focus()">{{ __('Sí, registrar') }}</button>
                             </form>
                             <button type="button" class="btn-secundario min-h-14" @click="cerrar()">{{ __('Cancelar') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        {{-- Modal: registrar ya la próxima toma, que es de otro día --}}
+        <template x-if="modal === 'adelantada' && toma">
+            <div>
+                <div class="velo" @click="cerrar()"></div>
+                <div class="modal pointer-events-none">
+                    <div class="card pointer-events-auto w-full max-w-sm p-5 shadow-flotante" role="alertdialog" aria-modal="true" aria-labelledby="titulo-adelantada" aria-describedby="texto-adelantada">
+                        <h2 id="titulo-adelantada" class="flex items-center gap-2 text-xl font-bold">
+                            <x-lucide-calendar-clock class="size-6 shrink-0 text-[#A15C00]" aria-hidden="true" />{{ __('¿Estás seguro?') }}
+                        </h2>
+                        <p id="texto-adelantada" class="mt-2 text-lg" x-text="@js(__('Tu toma de :medicamento es :cuando. ¿Quieres registrarla ahora como tomada?')).replace(':medicamento', toma.nombre).replace(':cuando', toma.cuando)"></p>
+                        <div class="mt-5 grid gap-3">
+                            <form method="POST" :action="toma.tomada">
+                                @csrf
+                                <input type="hidden" name="adelantada" value="1">
+                                <button type="submit" class="btn-primario min-h-14 w-full text-lg">{{ __('Sí, registrar') }}</button>
+                            </form>
+                            <button type="button" class="btn-secundario min-h-14" @click="cerrar()" x-init="$el.focus()">{{ __('Cancelar') }}</button>
                         </div>
                     </div>
                 </div>

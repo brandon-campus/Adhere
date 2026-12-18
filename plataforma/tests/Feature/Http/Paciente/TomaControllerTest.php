@@ -25,7 +25,7 @@ it('records a taken dose and deducts it from the inventory', function () {
 });
 
 it('asks for confirmation when the same medication was taken minutes ago', function () {
-    $this->freezeTime();
+    $this->travelTo('2026-11-10 10:00:00');
     $tratamiento = Tratamiento::factory()->create();
     Toma::factory()->tomada()->for($tratamiento)->create(['programada_para' => now()->subHours(2), 'registrada_en' => now()->subMinutes(10)]);
     $toma = Toma::factory()->for($tratamiento)->create(['programada_para' => now()->addMinutes(30)]);
@@ -78,6 +78,21 @@ it('refuses to register a dose of another day', function () {
         ->assertSessionHas('aviso', __('Esta toma es de otro día.'));
 
     expect($toma->fresh()->estado)->toBe(EstadoToma::Pendiente);
+});
+
+it('registers the next dose of another day only after the patient confirms it', function () {
+    $this->travelTo('2026-11-10 22:00:00');
+    $toma = Toma::factory()->create(['programada_para' => '2026-11-11 09:00:00']);
+    $despues = Toma::factory()->for($toma->tratamiento)->create(['programada_para' => '2026-11-12 09:00:00']);
+    $cliente = comoPaciente($toma->tratamiento->paciente);
+
+    $cliente->get(route('paciente.inicio'))->assertSee(__('Próxima toma'))->assertSee(__('mañana a las :hora', ['hora' => '09:00']));
+
+    $cliente->post(route('paciente.tomas.tomada', $despues), ['adelantada' => 1])->assertSessionHas('aviso', __('Esta toma es de otro día.'));
+    $cliente->post(route('paciente.tomas.tomada', $toma), ['adelantada' => 1])->assertSessionHas('estado');
+
+    expect($toma->fresh()->estado)->toBe(EstadoToma::Tomada)
+        ->and($despues->fresh()->estado)->toBe(EstadoToma::Pendiente);
 });
 
 it('lets a patient register a late dose that was left without record', function () {
